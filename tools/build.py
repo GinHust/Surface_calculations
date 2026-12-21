@@ -74,6 +74,10 @@ vasp_result_marker = '__VASP_RESULT_PARSER_JS__'
 if fragment.count(vasp_result_marker) != 1:
     raise ValueError('Expected exactly one VASP result parser placeholder')
 fragment = fragment.replace(vasp_result_marker, (ROOT / 'src/vasp-result-parser.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
+input_package_marker = '__INPUT_DRAFT_PACKAGE_JS__'
+if fragment.count(input_package_marker) != 1:
+    raise ValueError('Expected exactly one input draft package placeholder')
+fragment = fragment.replace(input_package_marker, (ROOT / 'src/input-draft-package.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 profile = json.loads((ROOT / 'data/l01-model.json').read_text(encoding='utf-8'))
 if fragment.count('__L01_PROFILE_JSON__') != 1:
     raise ValueError('Expected exactly one L01 model profile placeholder')

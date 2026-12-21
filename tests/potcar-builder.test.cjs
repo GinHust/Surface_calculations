@@ -44,6 +44,8 @@ test('build integrates module and host into every exported page',()=>{
     assert.ok(!text.includes('__POTCAR_BUILDER_JS__'));
       assert.ok(text.includes('SurfaceScientificProblemParser'));
       assert.ok(text.includes('sl-scientific-problem-host'));
+    assert.ok(text.includes('SurfaceInputDraftPackage'));
+    assert.ok(text.includes('Download complete draft package (.tar)'));
   }
 });
 test('panel selects local files, builds, and invalidates downloads on release changes',async()=>{
