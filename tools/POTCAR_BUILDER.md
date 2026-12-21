@@ -12,7 +12,29 @@ python .\tools\build_potcar.py .\POSCAR `
   --output-dir .\dos
 ```
 
-Replace the library path with the directory on your computer that contains element folders such as `C\POTCAR`, `N\POTCAR`, and `H\POTCAR`. Use the functional and PAW release that match your calculation.
+Supported layouts are `C/POTCAR`, `C/POTCAR.gz`, `POTCAR.C`, and `POTCAR.C.gz` (including nested folders). Gzip files are decompressed directly in Python; `zcat` is not required. Use one library root per calculation and the functional and PAW release that match your calculation. Multiple matches stop the build rather than silently choosing a release.
+
+## Your MY_PSP libraries
+
+For the supplied Windows paths, run from the project directory:
+
+```powershell
+python .\tools\build_potcar.py "C:\path\to\calculation\POSCAR" `
+  --potcar-root "C:\Users\DELL\Desktop\Server_installation\MY_PSP\MY_PSP\POT_GGA_PAW_PBE_54" `
+  --output-dir "C:\path\to\calculation"
+```
+
+To use the other release, change the root to `C:\Users\DELL\Desktop\Server_installation\MY_PSP\MY_PSP\POT_GGA_PAW_PBE`.
+
+If `python` is not installed on PATH, this computer also has a bundled interpreter. Replace `python` above with:
+
+```powershell
+& "C:\Users\DELL\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
+```
+
+For a POSCAR with `Si C H` and counts `8 2 4`, the helper decompresses and concatenates `POTCAR.Si.gz`, `POTCAR.C.gz`, then `POTCAR.H.gz`. Each species block contributes one potential dataset, regardless of the atom count. Repeated species blocks are preserved. `TITEL` and `VRHFIN` are checked against the requested dataset and element before writing. These checks establish identity, not suitability or convergence for a scientific problem.
+
+No atom-symbol line (VASP 4) means the species cannot be inferred reliably; supply `--species` as documented below.
 
 ## macOS / Linux
 

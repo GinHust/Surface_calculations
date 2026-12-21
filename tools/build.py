@@ -21,6 +21,10 @@ if fragment.count(viewer_marker) != 1:
     raise ValueError('Expected exactly one structure viewer placeholder')
 viewer = (ROOT / 'src/structure-viewer.js').read_text(encoding='utf-8')
 fragment = fragment.replace(viewer_marker, viewer.replace('</script', '<\\/script'))
+potcar_marker = '__POTCAR_BUILDER_JS__'
+if fragment.count(potcar_marker) != 1:
+    raise ValueError('Expected exactly one POTCAR builder placeholder')
+fragment = fragment.replace(potcar_marker, (ROOT / 'src/potcar-builder.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 planner_marker = '__RESEARCH_PLANNER_JS__'
 if fragment.count(planner_marker) != 1:
     raise ValueError('Expected exactly one research planner placeholder')
@@ -49,6 +53,11 @@ if fragment.count(paper_model_marker) != 1:
     raise ValueError('Expected exactly one paper model placeholder')
 paper_model = (ROOT / 'src/paper-model.js').read_text(encoding='utf-8')
 fragment = fragment.replace(paper_model_marker, paper_model.replace('</script', '<\\/script'))
+problem_parser_marker = '__SCIENTIFIC_PROBLEM_PARSER_JS__'
+if fragment.count(problem_parser_marker) != 1:
+    raise ValueError('Expected exactly one scientific problem parser placeholder')
+problem_parser = (ROOT / 'src/scientific-problem-parser.js').read_text(encoding='utf-8')
+fragment = fragment.replace(problem_parser_marker, problem_parser.replace('</script', '<\\/script'))
 profile = json.loads((ROOT / 'data/l01-model.json').read_text(encoding='utf-8'))
 if fragment.count('__L01_PROFILE_JSON__') != 1:
     raise ValueError('Expected exactly one L01 model profile placeholder')
@@ -110,4 +119,7 @@ for directory in [ROOT / 'site', ROOT / 'docs']:
     helper_dir.mkdir(parents=True, exist_ok=True)
     for helper_name in ['build_potcar.py', 'POTCAR_BUILDER.md']:
         shutil.copy2(ROOT / 'tools' / helper_name, helper_dir / helper_name)
+    schema_dir = directory / 'schemas'
+    schema_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(ROOT / 'data/scientific-problem.schema.json', schema_dir / 'scientific-problem-v1.json')
 print('Built main page and literature search for root, site and docs')

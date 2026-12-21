@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ginhust.github.io/Surface_calculations/schemas/scientific-problem-v1.json",
+  "title": "Surface Compute scientific problem draft",
+  "description": "Reviewable deterministic extraction and blocked workflow proposal; this schema does not establish scientific correctness or solver execution.",
+  "type": "object",
+  "required": ["schema", "createdBy", "input", "analysis", "parameters", "clarificationQuestions", "workflow", "review"],
+  "properties": {
+    "schema": {"const": "surface-compute/scientific-problem/v1"},
+    "createdBy": {"const": "deterministic-rule-parser"},
+    "input": {"type": "object", "required": ["text", "language"], "properties": {"text": {"type": "string", "maxLength": 12000}, "language": {"enum": ["en", "vi"]}}, "additionalProperties": false},
+    "analysis": {"type": "object", "required": ["objective", "material", "surface", "adsorbate", "reaction", "site", "observables", "method"]},
+    "parameters": {"type": "object", "required": ["userDefined", "physicallyDerived", "recommended", "missingOrAmbiguous"], "properties": {"userDefined": {"type": "array"}, "physicallyDerived": {"type": "array"}, "recommended": {"type": "array"}, "missingOrAmbiguous": {"type": "array"}}, "additionalProperties": false},
+    "clarificationQuestions": {"type": "array"},
+    "workflow": {"type": "object", "required": ["status", "calculationHasRun", "jobs", "edges"], "properties": {"status": {"const": "draft-not-run"}, "calculationHasRun": {"const": false}, "jobs": {"type": "array", "items": {"type": "object", "required": ["id", "task", "dependsOn", "status", "blockers"], "properties": {"status": {"const": "blocked"}, "dependsOn": {"type": "array", "items": {"type": "string"}}, "blockers": {"type": "array", "minItems": 1}}}}, "edges": {"type": "array"}}, "additionalProperties": false},
+    "review": {"type": "object", "required": ["status", "parserValidation", "calculationHasRun"], "properties": {"status": {"const": "researcher-review-required"}, "parserValidation": {"const": "not-scientific-validation"}, "calculationHasRun": {"const": false}}}
+  },
+  "additionalProperties": false
+}

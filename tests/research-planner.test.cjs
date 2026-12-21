@@ -96,10 +96,10 @@ test('typing saves without waiting for blur and handoff uses the latest question
   click(h,{rpAction:'prepare',rpId:s.groups[0].id});assert.equal(handed.study.question,'New question while still focused');
 });
 test('application connects literature, planner groups and draft manifests without a real solver',()=>{
-  const content=host(),message=host(),plannerHost=host(),root=host();
-  root.querySelector=selector=>selector==='#sl-content'?content:selector==='#sl-message'?message:selector==='#sl-planner-host'&&content.innerHTML.includes('sl-planner-host')?plannerHost:null;
+  const content=host(),message=host(),plannerHost=host(),parserHost=host(),root=host();
+  root.querySelector=selector=>selector==='#sl-content'?content:selector==='#sl-message'?message:selector==='#sl-planner-host'&&content.innerHTML.includes('sl-planner-host')?plannerHost:selector==='#sl-scientific-problem-host'&&content.innerHTML.includes('sl-scientific-problem-host')?parserHost:null;
   const globals={};const window={parent:{postMessage(){}},addEventListener:(type,fn)=>globals[type]=fn};
-  const context=vm.createContext({document:{getElementById:()=>root,createTreeWalker:()=>({nextNode:()=>null})},NodeFilter:{SHOW_TEXT:4},window,TextEncoder,SurfacePaperEvidence:require('../src/paper-evidence.js'),SurfacePaperReading:require('../src/paper-reading.js'),SurfaceResearchAssistant:require('../src/research-assistant.js'),SurfacePaperModel:require('../src/paper-model.js'),SurfaceResearchPlanner:planner,SurfaceStructureViewer:{prepareFile:parse,create:()=>({mount(){},loadFile(){}})}});
+  const context=vm.createContext({document:{getElementById:()=>root,createTreeWalker:()=>({nextNode:()=>null})},NodeFilter:{SHOW_TEXT:4},window,TextEncoder,SurfaceScientificProblemParser:require('../src/scientific-problem-parser.js'),SurfacePaperEvidence:require('../src/paper-evidence.js'),SurfacePaperReading:require('../src/paper-reading.js'),SurfaceResearchAssistant:require('../src/research-assistant.js'),SurfacePaperModel:require('../src/paper-model.js'),SurfaceResearchPlanner:planner,SurfacePotcarBuilder:require('../src/potcar-builder.js'),SurfaceStructureViewer:{prepareFile:parse,create:()=>({mount(){},loadFile(){}})}});
   root.setAttribute=()=>{};
   let html=fs.readFileSync(require.resolve('../src/app.html'),'utf8').replace('__LITERATURE_SOURCES_JSON__',JSON.stringify(sources)).replace('__L01_PROFILE_JSON__',JSON.stringify(require('../data/l01-model.json')));
   const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]);

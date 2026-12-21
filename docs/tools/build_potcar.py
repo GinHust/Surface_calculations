@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -61,10 +62,19 @@ def parse_overrides(values: list[str]) -> dict[str, str]:
 
 
 def locate_potcar(root: Path, element: str, dataset: str) -> Path:
-    matches = sorted(path for path in root.rglob("POTCAR") if path.is_file() and path.parent.name == dataset)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", dataset) or dataset in (".", ".."):
+        raise ValueError(f"Invalid dataset name: {dataset!r}")
+    names = {f"POTCAR.{dataset}", f"POTCAR.{dataset}.gz"}
+    matches = sorted(
+        path for path in root.rglob("*")
+        if path.is_file() and (
+            path.name in names
+            or (path.name in ("POTCAR", "POTCAR.gz") and path.parent.name == dataset)
+        )
+    )
     if not matches:
         raise FileNotFoundError(
-            f"No POTCAR found for {element} using dataset folder {dataset!r} under {root}. "
+            f"No POTCAR found for {element} using dataset {dataset!r} under {root}. "
             f"Use --map {element}=<folder-name> to select a variant."
         )
     if len(matches) > 1:
@@ -73,6 +83,21 @@ def locate_potcar(root: Path, element: str, dataset: str) -> Path:
             f"Multiple POTCAR files match {element} / {dataset!r}. Use a more specific library root.\n  {choices}"
         )
     return matches[0]
+
+
+def read_dataset(source: Path, element: str, dataset: str) -> bytes:
+    content = gzip.decompress(source.read_bytes()) if source.suffix == ".gz" else source.read_bytes()
+    text = content.decode("ascii", errors="replace")
+    titles = re.findall(r"^\s*TITEL\s*=\s*(.+)$", text, re.MULTILINE)
+    identities = re.findall(r"\bVRHFIN\s*=\s*([A-Z][a-z]?)\s*:", text)
+    if len(titles) != 1 or len(identities) != 1:
+        raise ValueError(f"{source}: expected one dataset with TITEL and VRHFIN headers.")
+    if identities[0] != element:
+        raise ValueError(f"{source}: dataset element {identities[0]} does not match POSCAR element {element}.")
+    title_parts = titles[0].split()
+    if len(title_parts) < 2 or title_parts[1] != dataset:
+        raise ValueError(f"{source}: TITEL dataset does not match requested variant {dataset!r}.")
+    return content
 
 
 def main() -> int:
@@ -103,9 +128,7 @@ def main() -> int:
         for index, (element, count) in enumerate(zip(species, counts), start=1):
             dataset = overrides.get(str(index), overrides.get(element, element))
             source = locate_potcar(library, element, dataset)
-            content = source.read_bytes()
-            if not content.strip() or b"TITEL" not in content:
-                raise ValueError(f"{source} does not look like a VASP POTCAR dataset (missing TITEL).")
+            content = read_dataset(source, element, dataset)
             datasets.append((element, count, source, content))
 
         out_dir = args.output_dir.expanduser().resolve()
@@ -113,6 +136,9 @@ def main() -> int:
         output = out_dir / "POTCAR"
         manifest_path = out_dir / "POTCAR.manifest.json"
         existing = [path for path in (output, manifest_path) if path.exists()]
+        protected = {poscar} | {source.resolve() for _, _, source, _ in datasets}
+        if any(path.resolve() in protected for path in (output, manifest_path)):
+            raise ValueError("Output would overwrite the input POSCAR or a source potential. Choose another output directory.")
         if existing and not args.force:
             raise FileExistsError(
                 "Output already exists: " + ", ".join(str(path) for path in existing) + ". Use --force to replace it."
@@ -132,10 +158,11 @@ def main() -> int:
                     "element": element,
                     "count": count,
                     "dataset_folder": source.parent.name,
+                    "dataset_name": overrides.get(str(index), overrides.get(element, element)),
                     "library_relative_path": str(source.relative_to(library)),
                     "sha256": hashlib.sha256(content).hexdigest(),
                 }
-                for element, count, source, content in datasets
+                for index, (element, count, source, content) in enumerate(datasets, start=1)
             ],
             "potcar_sha256": hashlib.sha256(assembled).hexdigest(),
             "note": "Generated from the local VASP PAW library. Verify dataset choice and species order; do not redistribute licensed POTCAR data.",
@@ -143,7 +170,7 @@ def main() -> int:
         manifest_tmp = manifest_path.with_name(manifest_path.name + ".tmp")
         manifest_tmp.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         os.replace(manifest_tmp, manifest_path)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, EOFError) as exc:
         print(f"POTCAR build failed: {exc}", file=sys.stderr)
         return 2
 

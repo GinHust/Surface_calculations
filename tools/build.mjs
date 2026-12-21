@@ -10,7 +10,7 @@ function replace(text,marker,value){if(text.split(marker).length!==2)throw Error
 const inventory=JSON.parse(read('data/literature-seed.json')),theme=read('src/theme.css');
 let fragment=replace(read('src/app.html'),'__SURFACE_THEME_CSS__',theme);
 fragment=replace(fragment,'__LITERATURE_SOURCES_JSON__',JSON.stringify(inventory.sources).replaceAll('</','<\\/'));
-for(const [marker,file] of [['STRUCTURE_VIEWER','structure-viewer'],['POTCAR_BUILDER','potcar-builder'],['RESEARCH_PLANNER','research-planner'],['RESEARCH_ASSISTANT','research-assistant'],['PAPER_READING','paper-reading'],['PAPER_WORKFLOW','paper-workflow'],['PAPER_EVIDENCE','paper-evidence'],['PAPER_MODEL','paper-model']]){
+for(const [marker,file] of [['STRUCTURE_VIEWER','structure-viewer'],['POTCAR_BUILDER','potcar-builder'],['RESEARCH_PLANNER','research-planner'],['RESEARCH_ASSISTANT','research-assistant'],['PAPER_READING','paper-reading'],['PAPER_WORKFLOW','paper-workflow'],['PAPER_EVIDENCE','paper-evidence'],['PAPER_MODEL','paper-model'],['SCIENTIFIC_PROBLEM_PARSER','scientific-problem-parser']]){
   // POTCAR is optional in older checkouts; embed it whenever its marker exists.
   if(marker==='POTCAR_BUILDER'&&!fragment.includes('__POTCAR_BUILDER_JS__'))continue;
   fragment=replace(fragment,'__'+marker+'_JS__',read('src/'+file+'.js').replaceAll('</script','<\\/script'));
@@ -25,4 +25,5 @@ const curated=inventory.sources.filter(s=>['L01','L05','L06','L07','L08','L09'].
 literature=replace(literature,'__NITROGEN_LATTICE_REFERENCES__',curated);
 for(const prefix of ['','site/','docs/']){write(prefix+'index.html',page);write(prefix+'literature-search.html',literature);write(prefix+'.nojekyll','');}
 for(const prefix of ['site/','docs/'])for(const file of ['build_potcar.py','POTCAR_BUILDER.md']){mkdirSync(path.join(root,prefix,'tools'),{recursive:true});copyFileSync(path.join(root,'tools',file),path.join(root,prefix,'tools',file));}
+for(const prefix of ['site/','docs/']){mkdirSync(path.join(root,prefix,'schemas'),{recursive:true});copyFileSync(path.join(root,'data/scientific-problem.schema.json'),path.join(root,prefix,'schemas/scientific-problem-v1.json'));}
 console.log('Built main page and literature search for root, site and docs');
