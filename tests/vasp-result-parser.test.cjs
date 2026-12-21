@@ -16,4 +16,9 @@ test('computes a labeled image-path electronic barrier without claiming a verifi
 test('withholds path barriers when numeric image folders contain a gap',()=>{
   const r=parse([{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'02/OUTCAR',text:'free energy TOTEN = -0.5 eV'}]);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/contiguous/);
 });
-test('rejects unsupported files and oversized uploads',()=>{assert.throws(()=>parse([{name:'INCAR',text:'ENCUT=500'}]),/OUTCAR and OSZICAR/);assert.throws(()=>parse([{name:'OUTCAR',text:'x'.repeat(25*1024*1024+1)}]),/25 MB/);});
+test('withholds path summary if uploaded image POSCAR cells or species ordering differ',()=>{
+  const poscar=(species)=>['image','1','4 0 0','0 4 0','0 0 15',species,'1 1','Direct','0 0 0','0.5 0.5 0.5'].join('\n');
+  const files=[{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'01/OUTCAR',text:'free energy TOTEN = -0.5 eV'},{name:'00/POSCAR',text:poscar('C N')},{name:'01/POSCAR',text:poscar('N C')}];
+  const r=parse(files);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/species order/);
+});
+test('rejects unsupported files and oversized uploads',()=>{assert.throws(()=>parse([{name:'INCAR',text:'ENCUT=500'}]),/OUTCAR, OSZICAR and POSCAR/);assert.throws(()=>parse([{name:'OUTCAR',text:'x'.repeat(25*1024*1024+1)}]),/25 MB/);});
