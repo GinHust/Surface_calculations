@@ -35,3 +35,19 @@ test('extracts the final vasprun.xml electronic free energy with file and line p
 test('rejects unsafe or structurally invalid vasprun XML without evaluating entities',()=>{
   assert.throws(()=>parse([{name:'vasprun.xml',text:'<!DOCTYPE x [<!ENTITY secret "x">]><modeling/>'}]),/document types or entities/);assert.throws(()=>parse([{name:'vasprun.xml',text:'<html>not VASP</html>'}]),/modeling root/);
 });
+test('computes adsorption energy from explicit balanced and converged three-run references',()=>{
+  const pos=(species,counts,cell='4 0 0|0 4 0|0 0 15')=>['model','1',...cell.split('|'),species,counts,'Direct',...species.split(' ').map((_,i)=>`${i/10} 0 0`)].join('\n');
+  const out=e=>`free energy TOTEN = ${e} eV\nreached required accuracy - stopping structural energy minimisation`;
+  const r=parse([
+    {name:'adsorption/clean/OUTCAR',text:out(-10)},{name:'adsorption/clean/POSCAR',text:pos('C','2')},
+    {name:'adsorption/adsorbate/OUTCAR',text:out(-.5)},{name:'adsorption/adsorbate/POSCAR',text:pos('H','1','8 0 0|0 8 0|0 0 20')},
+    {name:'adsorption/combined/OUTCAR',text:out(-11)},{name:'adsorption/combined/POSCAR',text:pos('C H','2 1')}
+  ]);
+  assert.equal(r.adsorptionAnalysis.value_eV,-.5);assert.equal(r.adsorptionAnalysis.formula,'E_ads = E(combined) − E(clean slab) − E(isolated adsorbate)');assert.equal(r.adsorptionAnalysis.references.combined.composition.C,2);
+});
+test('withholds adsorption energy when atom balance or convergence evidence is missing',()=>{
+  const pos=(sp,n)=>['model','1','4 0 0','0 4 0','0 0 15',sp,n,'Direct','0 0 0'].join('\n'),out=(e,ok=true)=>`free energy TOTEN = ${e} eV${ok?'\nreached required accuracy - stopping structural energy minimisation':''}`;
+  const files=[{name:'adsorption/clean/OUTCAR',text:out(-10)},{name:'adsorption/clean/POSCAR',text:pos('C','2')},{name:'adsorption/adsorbate/OUTCAR',text:out(-.5)},{name:'adsorption/adsorbate/POSCAR',text:pos('H','1')},{name:'adsorption/combined/OUTCAR',text:out(-11)},{name:'adsorption/combined/POSCAR',text:pos('C H','2 2')}];
+  assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/composition/);
+  files[5].text=pos('C H','2 1');files[2].text=out(-.5,false);assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/required-accuracy/);
+});
