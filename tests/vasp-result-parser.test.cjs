@@ -11,6 +11,9 @@ test('extracts maximum force from the final OUTCAR force block',()=>{
 });
 test('computes a labeled image-path electronic barrier without claiming a verified transition state',()=>{
   const r=parse([{name:'00/OUTCAR',text:'free energy TOTEN = -10.0 eV'},{name:'01/OUTCAR',text:'free energy TOTEN = -9.2 eV'},{name:'02/OUTCAR',text:'free energy TOTEN = -9.7 eV'}]);
-  assert.equal(r.pathAnalysis.forwardBarrier_eV,.8);assert.equal(r.pathAnalysis.reactionEnergy_eV,.3);assert.equal(r.pathAnalysis.images.length,3);assert.match(r.pathAnalysis.tsStatus,/candidate-maximum-only/);
+  assert.equal(r.pathAnalysis.forwardBarrier_eV,.8);assert.equal(r.pathAnalysis.reverseBarrier_eV,.5);assert.equal(r.pathAnalysis.reactionEnergy_eV,.3);assert.equal(r.pathAnalysis.images.length,3);assert.match(r.pathAnalysis.tsStatus,/candidate-maximum-only/);
+});
+test('withholds path barriers when numeric image folders contain a gap',()=>{
+  const r=parse([{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'02/OUTCAR',text:'free energy TOTEN = -0.5 eV'}]);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/contiguous/);
 });
 test('rejects unsupported files and oversized uploads',()=>{assert.throws(()=>parse([{name:'INCAR',text:'ENCUT=500'}]),/OUTCAR and OSZICAR/);assert.throws(()=>parse([{name:'OUTCAR',text:'x'.repeat(25*1024*1024+1)}]),/25 MB/);});
