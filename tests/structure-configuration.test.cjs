@@ -1,4 +1,4 @@
-const {test}=require('node:test');const assert=require('node:assert/strict');const {substitute,insertAtom}=require('../src/structure-configuration.js');
+const {test}=require('node:test');const assert=require('node:assert/strict');const {substitute,insertAtom,removeAtom}=require('../src/structure-configuration.js');
 const poscar=['Two species','1','4 0 0','0 4 0','0 0 16','C N','2 1','Selective dynamics','Direct','0 0 0 T T F','.5 .5 .5 T T T','.25 .25 .25 T T T'].join('\n');
 test('substitutes a selected POSCAR site, preserves geometry and returns the species-regrouping map',()=>{
   const r=substitute(poscar,2,'N'),l=r.text.split('\n');assert.equal(r.fromElement,'C');assert.equal(r.toElement,'N');assert.equal(r.mode,'deterministic-substitution-unrelaxed');assert.deepEqual(l.slice(2,5),poscar.split('\n').slice(2,5));assert.equal(l[5],'C N');assert.equal(l[6],'1 2');assert.equal(l[7],'Selective dynamics');assert.equal(r.oldToNewIndex[2],2);assert.equal(r.oldToNewIndex[3],3);assert.equal(l[10],'.5 .5 .5 T T T');
@@ -10,3 +10,8 @@ test('inserts an atom only at explicit coordinates and records regrouped indices
   const r=insertAtom(poscar,'H',[.3,.4,.5]),l=r.text.split('\n');assert.equal(r.insertedElement,'H');assert.equal(r.newAtomIndex,4);assert.deepEqual(r.coordinates,[.3,.4,.5]);assert.equal(l[5],'C N H');assert.equal(l[6],'2 1 1');assert.equal(l.at(-1),'0.3 0.4 0.5 T T T');assert.equal(r.mode,'user-coordinate-insertion-unrelaxed');
 });
 test('rejects missing or non-finite insertion coordinates',()=>{assert.throws(()=>insertAtom(poscar,'H',[0,1]),/three finite/);assert.throws(()=>insertAtom(poscar,'H',[0,NaN,1]),/three finite/);});
+test('removes an explicitly selected atom, drops empty species blocks and maps remaining POSCAR indices',()=>{
+  const withHydrogen=['Diamond slab','1','4 0 0','0 4 0','0 0 16','C H','2 2','Selective dynamics','Cartesian','0 0 1 F F F','1 1 2 T T T','0 0 3 T T T','1 1 4 T T T'].join('\n');
+  const r=removeAtom(withHydrogen,3),l=r.text.split('\n');assert.equal(r.removedElement,'H');assert.equal(r.removedInputIndex,3);assert.equal(r.atomCount,3);assert.equal(l[5],'C H');assert.equal(l[6],'2 1');assert.equal(r.oldToNewIndex[1],1);assert.equal(r.oldToNewIndex[2],2);assert.equal(r.oldToNewIndex[4],3);assert.equal(l[11],'1 1 4 T T T');assert.equal(r.mode,'user-selected-atom-removal-unrelaxed');
+  const afterOne=removeAtom(withHydrogen,1),allH=removeAtom(afterOne.text,1);assert.equal(allH.text.split('\n')[5],'H');assert.equal(allH.text.split('\n')[6],'2');assert.throws(()=>removeAtom(withHydrogen,0),/atom index/);assert.throws(()=>removeAtom(['One atom','1','4 0 0','0 4 0','0 0 16','C','1','Direct','0 0 0'].join('\n'),1),/At least one atom/);
+});
