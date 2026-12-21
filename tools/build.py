@@ -58,6 +58,10 @@ if fragment.count(problem_parser_marker) != 1:
     raise ValueError('Expected exactly one scientific problem parser placeholder')
 problem_parser = (ROOT / 'src/scientific-problem-parser.js').read_text(encoding='utf-8')
 fragment = fragment.replace(problem_parser_marker, problem_parser.replace('</script', '<\\/script'))
+vasp_validator_marker = '__VASP_INPUT_VALIDATOR_JS__'
+if fragment.count(vasp_validator_marker) != 1:
+    raise ValueError('Expected exactly one VASP input validator placeholder')
+fragment = fragment.replace(vasp_validator_marker, (ROOT / 'src/vasp-input-validator.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 profile = json.loads((ROOT / 'data/l01-model.json').read_text(encoding='utf-8'))
 if fragment.count('__L01_PROFILE_JSON__') != 1:
     raise ValueError('Expected exactly one L01 model profile placeholder')
