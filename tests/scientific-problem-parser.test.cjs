@@ -53,6 +53,7 @@ test('review UI exports structured drafts and gates application on a review chec
   host.events.input({stopPropagation(){},target:target({'data-spp-text':true},{value:'Study diamond surface energy.'})});
   host.events.click({stopPropagation(){},target:{closest:()=>({dataset:{sppAction:'analyze'}})}});
   assert.equal(changed.result.analysis.objective.type,'surface-energy');
+  for(const label of ['User-defined parameters','Physically derived relationships','Recommended calculation choices','Missing or ambiguous inputs'])assert(host.innerHTML.includes(label));
   host.events.click({stopPropagation(){},target:{closest:()=>({dataset:{sppAction:'apply'}})}});
   assert.equal(applied,undefined);
   host.events.change({stopPropagation(){},target:target({'data-spp-reviewed':true},{checked:true})});
