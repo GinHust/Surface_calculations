@@ -10,8 +10,15 @@ test('extracts maximum force from the final OUTCAR force block',()=>{
   const text='TOTAL-FORCE (eV/Angst)\n ----\n 0 0 0 0.3 0.4 0\n 1 1 1 0 0 0.2\n ----';const r=parse([{name:'OUTCAR',text}]);assert.equal(r.maxForce.value,.5);assert.equal(r.maxForce.line,3);
 });
 test('computes a labeled image-path electronic barrier without claiming a verified transition state',()=>{
-  const r=parse([{name:'00/OUTCAR',text:'free energy TOTEN = -10.0 eV'},{name:'01/OUTCAR',text:'free energy TOTEN = -9.2 eV'},{name:'02/OUTCAR',text:'free energy TOTEN = -9.7 eV'}]);
+  const poscar=['image','1','4 0 0','0 4 0','0 0 15','C H','1 1','Direct','0 0 0','0.5 0.5 0.5'].join('\n'),outcar=e=>'free energy TOTEN = '+e+' eV\nreached required accuracy - stopping structural energy minimisation';
+  const r=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar},{name:'02/POSCAR',text:poscar}]);
   assert.equal(r.pathAnalysis.forwardBarrier_eV,.8);assert.equal(r.pathAnalysis.reverseBarrier_eV,.5);assert.equal(r.pathAnalysis.reactionEnergy_eV,.3);assert.equal(r.pathAnalysis.images.length,3);assert.match(r.pathAnalysis.tsStatus,/candidate-maximum-only/);
+});
+test('withholds barrier estimates when image convergence markers or POSCARs are incomplete',()=>{
+  const outcar=e=>'free energy TOTEN = '+e+' eV',r=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)}]);
+  assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/POSCAR for every image OUTCAR/);assert.equal(r.energyRecordCount,3);
+  const poscar=['image','1','4 0 0','0 4 0','0 0 15','C','1','Direct','0 0 0'].join('\n'),p=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar}]);
+  assert.equal(p.pathAnalysis,null);assert.match(p.pathAnalysisIssue,/required-accuracy/);
 });
 test('withholds path barriers when numeric image folders contain a gap',()=>{
   const r=parse([{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'02/OUTCAR',text:'free energy TOTEN = -0.5 eV'}]);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/contiguous/);
