@@ -33,6 +33,10 @@ potcar_marker = '__POTCAR_BUILDER_JS__'
 if fragment.count(potcar_marker) != 1:
     raise ValueError('Expected exactly one POTCAR builder placeholder')
 fragment = fragment.replace(potcar_marker, (ROOT / 'src/potcar-builder.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
+neb_path_marker = '__NEB_PATH_BUILDER_JS__'
+if fragment.count(neb_path_marker) != 1:
+    raise ValueError('Expected exactly one NEB path builder placeholder')
+fragment = fragment.replace(neb_path_marker, (ROOT / 'src/neb-path-builder.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 planner_marker = '__RESEARCH_PLANNER_JS__'
 if fragment.count(planner_marker) != 1:
     raise ValueError('Expected exactly one research planner placeholder')
