@@ -9,4 +9,8 @@ test('retains OSZICAR evidence without inventing relaxation convergence',()=>{
 test('extracts maximum force from the final OUTCAR force block',()=>{
   const text='TOTAL-FORCE (eV/Angst)\n ----\n 0 0 0 0.3 0.4 0\n 1 1 1 0 0 0.2\n ----';const r=parse([{name:'OUTCAR',text}]);assert.equal(r.maxForce.value,.5);assert.equal(r.maxForce.line,3);
 });
+test('computes a labeled image-path electronic barrier without claiming a verified transition state',()=>{
+  const r=parse([{name:'00/OUTCAR',text:'free energy TOTEN = -10.0 eV'},{name:'01/OUTCAR',text:'free energy TOTEN = -9.2 eV'},{name:'02/OUTCAR',text:'free energy TOTEN = -9.7 eV'}]);
+  assert.equal(r.pathAnalysis.forwardBarrier_eV,.8);assert.equal(r.pathAnalysis.reactionEnergy_eV,.3);assert.equal(r.pathAnalysis.images.length,3);assert.match(r.pathAnalysis.tsStatus,/candidate-maximum-only/);
+});
 test('rejects unsupported files and oversized uploads',()=>{assert.throws(()=>parse([{name:'INCAR',text:'ENCUT=500'}]),/OUTCAR and OSZICAR/);assert.throws(()=>parse([{name:'OUTCAR',text:'x'.repeat(25*1024*1024+1)}]),/25 MB/);});
