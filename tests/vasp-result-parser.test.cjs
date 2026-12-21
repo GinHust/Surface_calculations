@@ -21,4 +21,10 @@ test('withholds path summary if uploaded image POSCAR cells or species ordering 
   const files=[{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'01/OUTCAR',text:'free energy TOTEN = -0.5 eV'},{name:'00/POSCAR',text:poscar('C N')},{name:'01/POSCAR',text:poscar('N C')}];
   const r=parse(files);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/species order/);
 });
-test('rejects unsupported files and oversized uploads',()=>{assert.throws(()=>parse([{name:'INCAR',text:'ENCUT=500'}]),/OUTCAR, OSZICAR and POSCAR/);assert.throws(()=>parse([{name:'OUTCAR',text:'x'.repeat(25*1024*1024+1)}]),/25 MB/);});
+test('rejects unsupported files and oversized uploads',()=>{assert.throws(()=>parse([{name:'INCAR',text:'ENCUT=500'}]),/vasprun\.xml files are supported/);assert.throws(()=>parse([{name:'OUTCAR',text:'x'.repeat(25*1024*1024+1)}]),/25 MB/);});
+test('extracts the final vasprun.xml electronic free energy with file and line provenance',()=>{
+  const xml=['<?xml version="1.0"?>','<modeling>','<calculation><energy><i name="e_fr_energy" type="float"> -10.125 </i></energy></calculation>','<calculation><energy><i name="e_fr_energy" type="float"> -9.875E+00 </i><i name="e_wo_entrp">-9.8</i></energy></calculation>','</modeling>'].join('\n'),r=parse([{name:'run/vasprun.xml',text:xml}]);assert.equal(r.energy.value,-9.875);assert.equal(r.energy.file,'run/vasprun.xml');assert.equal(r.energy.line,4);assert.equal(r.energy.marker,'vasprun.xml final calculation e_fr_energy');assert.equal(r.files[0].kind,'vasprun.xml');assert.equal(r.calculationHasRun,false);
+});
+test('rejects unsafe or structurally invalid vasprun XML without evaluating entities',()=>{
+  assert.throws(()=>parse([{name:'vasprun.xml',text:'<!DOCTYPE x [<!ENTITY secret "x">]><modeling/>'}]),/document types or entities/);assert.throws(()=>parse([{name:'vasprun.xml',text:'<html>not VASP</html>'}]),/modeling root/);
+});
