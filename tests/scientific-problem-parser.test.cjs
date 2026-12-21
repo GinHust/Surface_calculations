@@ -38,11 +38,12 @@ test('validates only ordered blocked draft graphs and never accepts run claims',
 test('reviewed parser handoff selects only the minimum compatible input task and retains blockers',()=>{
   const neb=parser.parse('Compare the activation energy for hydrogen abstraction on diamond (100).');
   const handoff=parser.inputHandoff(neb,'Quantum ESPRESSO');
-  assert.equal(handoff.task,'neb');assert.equal(handoff.engine,'Quantum ESPRESSO');
+  assert.equal(handoff.task,'relax');assert.equal(handoff.selectedStep.id,'c3');assert.equal(handoff.workflow.jobs.some(x=>x.task==='neb'),true);assert.equal(handoff.objective.type,'hydrogen-abstraction');assert.equal(handoff.engine,'Quantum ESPRESSO');
   assert.equal(handoff.structureReady,false);assert.equal(handoff.calculationReady,false);
+  assert(handoff.blockers.includes('The selected input task is only the first compatible solver step; the full research workflow remains blocked.'));
   assert(handoff.blockers.includes('coordinates'));
   const relax=parser.inputHandoff(parser.parse('Calculate adsorption energy of CH3 on diamond (100).'));
-  assert.equal(relax.task,'relax');assert.equal(relax.engine,'VASP');assert.equal(relax.structureReady,false);
+  assert.equal(relax.task,'relax');assert.equal(relax.workflow.jobs.length,6);assert.equal(relax.observables[0].id,'adsorption-energy');assert.equal(relax.engine,'VASP');assert.equal(relax.structureReady,false);
 });
 
 test('review UI exports structured drafts and gates application on a review check',()=>{

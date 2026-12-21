@@ -135,11 +135,11 @@
   }
   function inputHandoff(doc,currentEngine='VASP'){
     validate(doc);
-    const type=doc.analysis.objective.type;
-    const task=['hydrogen-abstraction','reaction-path','surface-migration'].includes(type)?'neb':'relax';
+    const selectedStep=doc.workflow.jobs.find(item=>['relax','scf','neb'].includes(item.task))||null;
+    const task=selectedStep?.task==='neb'?'neb':selectedStep?.task==='scf'?'scf':'relax';
     const requested=doc.analysis.method.engine;
     const engine=requested==='VASP'||requested==='Quantum ESPRESSO'?requested:currentEngine;
-    return {problem:doc.input.text,task,engine,structureReady:false,calculationReady:false,blockers:[...doc.parameters.missingOrAmbiguous.map(x=>x.key),'Reviewed coordinates and convergence protocol are still required.']};
+    return {problem:doc.input.text,objective:copy(doc.analysis.objective),observables:copy(doc.analysis.observables),workflow:copy(doc.workflow),selectedStep:selectedStep?{id:selectedStep.id,task:selectedStep.task,purpose:selectedStep.purpose}:null,task,engine,structureReady:false,calculationReady:false,blockers:[...doc.parameters.missingOrAmbiguous.map(x=>x.key),'The selected input task is only the first compatible solver step; the full research workflow remains blocked.','Reviewed coordinates and convergence protocol are still required.']};
   }
   function create({initial,onChange,onApply,onExport}={}){
     let host,textValue=typeof initial?.input?.text==='string'?initial.input.text:'',result=initial?(()=>{try{return validate(copy(initial));}catch(_){return null;}})():null,editor=result?JSON.stringify(result,null,2):'',reviewed=false,notice='';
