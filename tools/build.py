@@ -25,6 +25,10 @@ structure_configuration_marker = '__STRUCTURE_CONFIGURATION_JS__'
 if fragment.count(structure_configuration_marker) != 1:
     raise ValueError('Expected exactly one structure configuration placeholder')
 fragment = fragment.replace(structure_configuration_marker, (ROOT / 'src/structure-configuration.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
+diamond_slab_marker = '__DIAMOND_SLAB_BUILDER_JS__'
+if fragment.count(diamond_slab_marker) != 1:
+    raise ValueError('Expected exactly one diamond slab builder placeholder')
+fragment = fragment.replace(diamond_slab_marker, (ROOT / 'src/diamond-slab-builder.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 potcar_marker = '__POTCAR_BUILDER_JS__'
 if fragment.count(potcar_marker) != 1:
     raise ValueError('Expected exactly one POTCAR builder placeholder')
