@@ -20,3 +20,6 @@ test('moves only the selected site, preserves selective flags and respects Carte
   const cart=['Scaled cartesian','2','4 0 0','0 4 0','0 0 16','C H','1 1','Selective dynamics','Cartesian','0 0 0 T F T','1 1 1 F F F'].join('\n');const moved=moveAtom(cart,2,[4,6,8]),l=moved.text.split('\n');assert.deepEqual(l[10].split(/\s+/).slice(0,3).map(Number),[2,3,4]);assert.deepEqual(l[10].split(/\s+/).slice(3),['F','F','F']);assert.deepEqual(moved.coordinates,[4,6,8]);assert.equal(moved.coordinateMode,'angstrom');
   assert.throws(()=>moveAtom(cart,0,[1,2,3]),/atom index/);assert.throws(()=>moveAtom(cart,1,[1,Infinity,3]),/three finite/);
 });
+test('shows 1-based POSCAR species ranges and defaults removal to the first hydrogen atom',()=>{
+  const source=['Surface','1','4 0 0','0 4 0','0 0 16','C H','2 1','Direct','0 0 0','.5 .5 .5','.25 .25 .25'].join('\n'),host={innerHTML:'',addEventListener(){}};require('../src/structure-configuration.js').create({initial:{source:{name:'surface.vasp',text:source}}}).mount(host);assert.match(host.innerHTML,/POSCAR index ranges: C 1–2 · H 3–3/);assert.match(host.innerHTML,/data-sc-remove-index value="3"/);
+});
