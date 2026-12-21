@@ -21,6 +21,10 @@ if fragment.count(viewer_marker) != 1:
     raise ValueError('Expected exactly one structure viewer placeholder')
 viewer = (ROOT / 'src/structure-viewer.js').read_text(encoding='utf-8')
 fragment = fragment.replace(viewer_marker, viewer.replace('</script', '<\\/script'))
+structure_configuration_marker = '__STRUCTURE_CONFIGURATION_JS__'
+if fragment.count(structure_configuration_marker) != 1:
+    raise ValueError('Expected exactly one structure configuration placeholder')
+fragment = fragment.replace(structure_configuration_marker, (ROOT / 'src/structure-configuration.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 potcar_marker = '__POTCAR_BUILDER_JS__'
 if fragment.count(potcar_marker) != 1:
     raise ValueError('Expected exactly one POTCAR builder placeholder')
