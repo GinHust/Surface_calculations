@@ -6,6 +6,9 @@ test('extracts final explicit TOTEN and relaxation marker with source file line 
 test('retains OSZICAR evidence without inventing relaxation convergence',()=>{
   const r=parse([{name:'OSZICAR',text:' 1 F= -.123E+03 E0= -.124E+03\n'}]);assert.equal(r.energy.value,-124);assert.equal(r.energy.marker,'OSZICAR E0 (last electronic step)');assert.equal(r.relaxationConverged,null);
 });
+test('distinguishes electronic EDIFF convergence from ionic relaxation convergence',()=>{
+  const r=parse([{name:'static/OUTCAR',text:'free energy TOTEN = -10 eV\naborting loop because EDIFF is reached'}]);assert.equal(r.files[0].electronicConverged.line,2);assert.equal(r.files[0].relaxationConverged,null);
+});
 test('extracts maximum force from the final OUTCAR force block',()=>{
   const text='TOTAL-FORCE (eV/Angst)\n ----\n 0 0 0 0.3 0.4 0\n 1 1 1 0 0 0.2\n ----';const r=parse([{name:'OUTCAR',text}]);assert.equal(r.maxForce.value,.5);assert.equal(r.maxForce.line,3);
 });
@@ -37,7 +40,7 @@ test('rejects unsafe or structurally invalid vasprun XML without evaluating enti
 });
 test('computes adsorption energy from explicit balanced and converged three-run references',()=>{
   const pos=(species,counts,cell='4 0 0|0 4 0|0 0 15')=>['model','1',...cell.split('|'),species,counts,'Direct',...species.split(' ').map((_,i)=>`${i/10} 0 0`)].join('\n');
-  const out=e=>`free energy TOTEN = ${e} eV\nreached required accuracy - stopping structural energy minimisation`;
+  const out=e=>`free energy TOTEN = ${e} eV\naborting loop because EDIFF is reached\\nreached required accuracy - stopping structural energy minimisation`;
   const r=parse([
     {name:'adsorption/clean/OUTCAR',text:out(-10)},{name:'adsorption/clean/POSCAR',text:pos('C','2')},
     {name:'adsorption/adsorbate/OUTCAR',text:out(-.5)},{name:'adsorption/adsorbate/POSCAR',text:pos('H','1','8 0 0|0 8 0|0 0 20')},
@@ -46,8 +49,8 @@ test('computes adsorption energy from explicit balanced and converged three-run 
   assert.equal(r.adsorptionAnalysis.value_eV,-.5);assert.equal(r.adsorptionAnalysis.formula,'E_ads = E(combined) − E(clean slab) − E(isolated adsorbate)');assert.equal(r.adsorptionAnalysis.references.combined.composition.C,2);
 });
 test('withholds adsorption energy when atom balance or convergence evidence is missing',()=>{
-  const pos=(sp,n)=>['model','1','4 0 0','0 4 0','0 0 15',sp,n,'Direct','0 0 0'].join('\n'),out=(e,ok=true)=>`free energy TOTEN = ${e} eV${ok?'\nreached required accuracy - stopping structural energy minimisation':''}`;
+  const pos=(sp,n)=>['model','1','4 0 0','0 4 0','0 0 15',sp,n,'Direct','0 0 0'].join('\n'),out=(e,ok=true)=>`free energy TOTEN = ${e} eV${ok?'\naborting loop because EDIFF is reached\nreached required accuracy - stopping structural energy minimisation':''}`;
   const files=[{name:'adsorption/clean/OUTCAR',text:out(-10)},{name:'adsorption/clean/POSCAR',text:pos('C','2')},{name:'adsorption/adsorbate/OUTCAR',text:out(-.5)},{name:'adsorption/adsorbate/POSCAR',text:pos('H','1')},{name:'adsorption/combined/OUTCAR',text:out(-11)},{name:'adsorption/combined/POSCAR',text:pos('C H','2 2')}];
   assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/composition/);
-  files[5].text=pos('C H','2 1');files[2].text=out(-.5,false);assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/required-accuracy/);
+  files[5].text=pos('C H','2 1');files[2].text=`free energy TOTEN = -.5 eV\nreached required accuracy - stopping structural energy minimisation`;assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/electronic EDIFF/);
 });
