@@ -61,6 +61,10 @@ if fragment.count(paper_model_marker) != 1:
     raise ValueError('Expected exactly one paper model placeholder')
 paper_model = (ROOT / 'src/paper-model.js').read_text(encoding='utf-8')
 fragment = fragment.replace(paper_model_marker, paper_model.replace('</script', '<\\/script'))
+hydrogenated_builder_marker = '__HYDROGENATED_SURFACE_BUILDER_JS__'
+if fragment.count(hydrogenated_builder_marker) != 1:
+    raise ValueError('Expected exactly one hydrogenated surface builder placeholder')
+fragment = fragment.replace(hydrogenated_builder_marker, (ROOT / 'src/hydrogenated-surface-builder.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 problem_parser_marker = '__SCIENTIFIC_PROBLEM_PARSER_JS__'
 if fragment.count(problem_parser_marker) != 1:
     raise ValueError('Expected exactly one scientific problem parser placeholder')

@@ -46,6 +46,7 @@ The independent AI backend is deployed on [Vercel](https://surface-paper-analysi
 - **VASP / QE draft package**: download generated text inputs, job-script drafts and the blocked run manifest together as a USTAR archive. Licensed potential files, credentials and result files are excluded. The archive is a transfer aid, not a runnable calculation or a job submission.
 - English-only interface with shared screen and calculation state.
 - Embedded [3Dmol.js](https://3dmol.org/) structure viewer in **Problem & Conditions**: open POSCAR / CONTCAR (with element names), `.vasp`, `.cif`, or `.xyz`; switch between orthographic XY / XZ / YZ views and free rotation, toggle the unit cell and inferred bonds, zoom, and save PNG images.
+- **Hydrogenated diamond surface builder** in Problem & Conditions: generate symmetric diamond (100)-(2×1) geometric starting slabs with adjustable in-plane repeats, carbon-plane count, vacuum, assumed C–C/C–H lengths, and fully fixed bottom carbon planes. The generated POSCAR is unrelaxed and must be reviewed and converged.
 - Literature search, source links, and seed-data download.
 - **Find papers online** opens paper search inside the website from Literature, using the current keywords. **Find related papers** in Problem & Conditions uses the current research question. Closing the search returns to the same calculation screen; unchanged searches retain their results. The full search page remains available.
 - Problem and condition editing; VASP / Quantum ESPRESSO **draft** input generation.

@@ -46,6 +46,8 @@ test('build integrates module and host into every exported page',()=>{
       assert.ok(text.includes('sl-scientific-problem-host'));
     assert.ok(text.includes('SurfaceInputDraftPackage'));
     assert.ok(text.includes('Download complete draft package (.tar)'));
+    assert.ok(text.includes('SurfaceHydrogenatedSurfaceBuilder'));
+    assert.ok(text.includes('Generate a hydrogenated diamond (100)-(2×1) slab'));
   }
 });
 test('panel selects local files, builds, and invalidates downloads on release changes',async()=>{

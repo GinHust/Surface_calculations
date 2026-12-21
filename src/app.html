@@ -37,6 +37,7 @@ __PAPER_EVIDENCE_JS__
 </script>
 <script>
 __PAPER_MODEL_JS__
+__HYDROGENATED_SURFACE_BUILDER_JS__
 __SCIENTIFIC_PROBLEM_PARSER_JS__
 __VASP_INPUT_VALIDATOR_JS__
 __VASP_RESULT_PARSER_JS__
@@ -131,7 +132,7 @@ const structureViewer=SurfaceStructureViewer.create({
   onLoad(record){if(structureConfigurationBuilder){const draft=state.configurationDraft;if(draft?.result?.name===record.name)structureConfigurationBuilder.restore({source:record,result:draft.result});else structureConfigurationBuilder.setSource(record);}state.inputStructure=record.format==='vasp'&&!record.demo&&record.text&&new TextEncoder().encode(record.text).length<=200*1024?{name:record.name,text:record.text}:null;state.structure=record.name+' · 검증 전';state.generated=false;state.stage=0;files={};render();save();},
   onClear(){state.inputStructure=null;state.structure='H-terminated diamond (100)-2×1 · 구조 등록 대기';state.generated=false;state.stage=0;files={};render();save();}
 });
-diamondSlabBuilder=SurfaceDiamondSlabBuilder.create({onBuild(model){state.inputStructure={name:model.name,text:model.text};state.structure=model.name+' · unrelaxed bare slab';state.generated=false;state.stage=0;files={};structureViewer.loadFile(model.name,model.text);save();}});
+diamondSlabBuilder=SurfaceDiamondSlabBuilder.create({onBuild(model){state.inputStructure={name:model.name,text:model.text};state.structure=model.name+' · '+(model.termination||'bare surface')+' · unrelaxed starting geometry';state.generated=false;state.stage=0;files={};structureViewer.loadFile(model.name,model.text);save();}});
 structureConfigurationBuilder=SurfaceStructureConfiguration.create({initial:state.configurationDraft||{source:state.inputStructure},onChange(value){state.configurationDraft=value;state.inputStructure={name:value.result.name,text:value.result.text};state.structure=value.result.name+' · unrelaxed substitution draft';state.generated=false;state.stage=0;files={};structureViewer.loadFile(value.result.name,value.result.text);save();}});
 function plan(){return '<div class="row">'+go('define','← Question suggestions & research synthesis')+'</div><div id="sl-planner-host" data-user-content></div>';}
 function evidence(){return '<div id="sl-evidence-host" data-user-content></div>';}

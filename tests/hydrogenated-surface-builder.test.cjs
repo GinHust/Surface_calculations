@@ -1,0 +1,17 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const builder=require('../src/hydrogenated-surface-builder.js');const viewer=require('../src/structure-viewer.js');const slabUi=require('../src/diamond-slab-builder.js');
+const distance=(a,b,cell)=>Math.hypot(...a.map((v,i)=>{const d=v-b[i];return d-Math.round(d/cell[i])*cell[i];}));
+test('generates the requested eight-plane H-terminated diamond (100)-(2x1) starting POSCAR',()=>{
+  const m=builder.generate({a:3.573,nx:2,ny:2,pucZ:4,vacuum:15,fixedBottomLayers:2}),lines=m.text.split('\n');assert.equal(m.facet,'(100)');assert.equal(m.carbonLayers,8);assert.equal(m.counts.C,32);assert.equal(m.counts.H,8);assert.equal(m.atomCount,40);assert.equal(m.vacuum,15);assert.equal(m.fixedBottomLayers,2);assert.match(m.mode,/unrelaxed/);assert.equal(viewer.prepareFile(m.name,m.text).format,'vasp');
+  assert(Math.abs(m.cell[2]-(Math.max(...m.atoms.map(a=>a.position[2]))-Math.min(...m.atoms.map(a=>a.position[2])))-15)<1e-8);
+  for(const atom of m.atoms){assert.deepEqual(atom.free,atom.layer<2?[false,false,false]:[true,true,true]);}
+  const bottomH=m.atoms.filter(a=>a.element==='H'&&a.layer<2);assert.equal(bottomH.length,4);assert(bottomH.every(a=>a.free.every(x=>!x)));
+  for(const atom of m.atoms.filter(a=>a.element==='H')){const carbon=m.atoms.find(c=>c.site===atom.hostSite);assert(Math.abs(distance(carbon.position,atom.position,m.cell)-1.09)<1e-8);}
+  const pairs=m.dimerSites.map(id=>m.atoms.find(a=>a.site===id));assert(Math.abs(distance(pairs[0].position,pairs[1].position,m.cell)-1.54)<1e-8);
+});
+test('reports model assumptions and rejects a fully fixed or invalid slab request',()=>{
+  const m=builder.generate();assert(m.assumptions.some(x=>x.includes('not author-relaxed')));assert(m.assumptions.some(x=>/both faces are H-terminated/i.test(x)));assert.throws(()=>builder.generate({pucZ:2,fixedBottomLayers:3}),/at least two planes remain movable/);assert.throws(()=>builder.generate({ny:3}),/even/);assert.throws(()=>builder.generate({vacuum:0}),/vacuum/);
+});
+test('integrates the hydrogenated model controls into the existing Problem and Conditions slab panel',()=>{
+  const oldBuilder=global.SurfaceHydrogenatedSurfaceBuilder,oldDocument=global.document;let generated;const values={a:3.573,nx:2,ny:2,pucZ:4,vacuum:15,fixedBottomLayers:2,cc:1.54,ch:1.09};global.SurfaceHydrogenatedSurfaceBuilder=builder;global.document={createElement(){return {dataset:{},listeners:{},notice:{textContent:''},addEventListener(name,fn){this.listeners[name]=fn;},querySelectorAll(){return Object.entries(values).map(([key,value])=>({dataset:{hsb:key},value:String(value)}));},querySelector(){return this.notice;}};}};const root={innerHTML:'',listeners:{},children:[],addEventListener(name,fn){this.listeners[name]=fn;},querySelector(){return this.children[0]||null;},appendChild(child){this.children.push(child);return child;}};
+  try{slabUi.create({onBuild:model=>generated=model}).mount(root);assert.equal(root.children.length,1);assert.match(root.children[0].innerHTML,/Generate a hydrogenated diamond/);assert.match(root.children[0].innerHTML,/Bottom carbon planes to fix/);root.children[0].listeners.click({target:{closest:selector=>selector==='[data-hsb-build]'?{}:null}});assert.equal(generated.atomCount,40);assert.equal(generated.carbonLayers,8);assert.match(root.children[0].notice.textContent,/unrelaxed geometric draft/);}finally{global.SurfaceHydrogenatedSurfaceBuilder=oldBuilder;global.document=oldDocument;}
+});
