@@ -42,6 +42,7 @@ test('build integrates module and host into every exported page',()=>{
     const text=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
     assert.ok(text.includes('SurfacePotcarBuilder'));
     assert.ok(text.includes('SurfaceNEBPathBuilder'));
+    assert.ok(text.includes('SurfaceHydrogenAbstractionBuilder'));
     assert.ok(text.includes('sl-potcar-host'));
     assert.ok(!text.includes('__POTCAR_BUILDER_JS__'));
       assert.ok(text.includes('SurfaceScientificProblemParser'));
