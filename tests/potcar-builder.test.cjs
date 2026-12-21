@@ -24,6 +24,7 @@ test('assembly decompresses once per species block, not per atom',async()=>{
   const model={species:['N','C','N'],counts:[1,3,2]};
   const built=await assemble(model,[entry('C'),entry('N')],['N','C','N']);
   assert.deepEqual(Buffer.from(await built.blob.arrayBuffer()),Buffer.concat([bytes('N'),bytes('C'),bytes('N')]));
+  assert.equal(built.text,Buffer.concat([bytes('N'),bytes('C'),bytes('N')]).toString());
   assert.deepEqual(built.manifest.species_order,model.species);
 });
 test('variants are explicit and wrong identities, missing or duplicate data fail',async()=>{
@@ -40,6 +41,7 @@ test('build integrates module and host into every exported page',()=>{
   for(const file of ['index.html','site/index.html','docs/index.html']){
     const text=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
     assert.ok(text.includes('SurfacePotcarBuilder'));
+    assert.ok(text.includes('SurfaceNEBPathBuilder'));
     assert.ok(text.includes('sl-potcar-host'));
     assert.ok(!text.includes('__POTCAR_BUILDER_JS__'));
       assert.ok(text.includes('SurfaceScientificProblemParser'));
@@ -53,7 +55,7 @@ test('build integrates module and host into every exported page',()=>{
 test('panel selects local files, builds, and invalidates downloads on release changes',async()=>{
   const {create}=require('../src/potcar-builder.js');
   const events={}, host={innerHTML:'',addEventListener(k,fn){events[k]=fn;},removeEventListener(){}};
-  create().mount(host);
+  let builtValue=null;create({onBuilt(value){builtValue=value;}}).mount(host);
   const change=(pc,files=[],value='')=>events.change({target:{dataset:{pc},files,value,hasAttribute:()=>false}});
   const input=new File(['test\n1\n1 0 0\n0 1 0\n0 0 1\nC H\n2 1\nDirect'],'POSCAR');
   await change('poscar',[input]);
@@ -64,11 +66,21 @@ test('panel selects local files, builds, and invalidates downloads on release ch
   });
   await change('library',files);
   await events.click({target:{closest:()=>({dataset:{pcAction:'build'}})}});
+  assert.equal(builtValue.manifest.species_order.join(' '),'C H');assert.match(builtValue.text,/VRHFIN =H:/);
   assert.ok(host.innerHTML.includes('POTCAR ready. Order: C → H'));
   assert.ok(host.innerHTML.includes('Download POTCAR'));
   await change('release',[],'POT_GGA_PAW_PBE');
+  assert.equal(builtValue,null);
   assert.ok(!host.innerHTML.includes('Download POTCAR'));
   assert.ok(host.innerHTML.includes('0 potential files'));
   await change('poscar',[new File(['bad'],'POSCAR')]);
   assert.ok(host.innerHTML.includes('Invalid POSCAR'));
+});
+test('panel follows the active POSCAR automatically and clears stale built data when its structure changes',()=>{
+  const {create}=require('../src/potcar-builder.js'),events={},host={innerHTML:'',addEventListener(k,fn){events[k]=fn;},removeEventListener(){}};
+  const panel=create();panel.mount(host);
+  panel.setPOSCAR('Current POSCAR','test\n1\n1 0 0\n0 1 0\n0 0 1\nN C\n1 2\nDirect\n0 0 0\n0 0 0\n0 0 0\n');
+  assert(host.innerHTML.includes('Current POSCAR'));assert(host.innerHTML.includes('N / 1'));assert(host.innerHTML.includes('C / 2'));
+  panel.setPOSCAR('Changed POSCAR','test\n1\n1 0 0\n0 1 0\n0 0 1\nC\n3\nDirect\n0 0 0\n0 0 0\n0 0 0\n');
+  assert(host.innerHTML.includes('Changed POSCAR'));assert(!host.innerHTML.includes('Download POTCAR'));
 });

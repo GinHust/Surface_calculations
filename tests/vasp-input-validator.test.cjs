@@ -13,3 +13,10 @@ test('DOS drafts use their own required INCAR set',()=>{
   const r=validate({...files,INCAR:'# DOS draft\nSYSTEM = diamond DOS\nENCUT=500\nEDIFF=1e-7\nISPIN=2\nICHARG=11\nISMEAR=-5\nNSW=0'});
   assert(r.checks.find(x=>x.name==='INCAR required tags').status==='pass');
 });
+test('accepts an in-memory licensed POTCAR only when bytes, manifest and current POSCAR species order agree',()=>{
+  const potcar={text:'VRHFIN = C: s2p2\nTITEL = PAW_PBE C 01Jan2000\nEnd of Dataset\nVRHFIN = H: s1\nTITEL = PAW_PBE H 01Jan2000\nEnd of Dataset\n',manifest:{status:'assembled-locally-review-before-use',species_order:['C','H'],atom_counts:[2,1],datasets:[{element:'C',count:2,dataset:'C'},{element:'H',count:1,dataset:'H'}]}};
+  const r=validate({...files,POTCAR:potcar});assert.equal(r.checks.find(x=>x.name==='Licensed POTCAR').status,'pass');assert(r.blockers.some(x=>x.includes('Converge cutoff')));assert.equal(r.calculationHasRun,false);
+  const order=validate({...files,POTCAR:{...potcar,manifest:{...potcar.manifest,species_order:['H','C']}}});assert.equal(order.checks.find(x=>x.name==='Licensed POTCAR').status,'error');
+  const bytes=validate({...files,POTCAR:{...potcar,text:potcar.text.replace('VRHFIN = H:','VRHFIN = N:')}});assert.equal(bytes.checks.find(x=>x.name==='Licensed POTCAR').status,'error');
+  const variant=validate({...files,POTCAR:{...potcar,text:potcar.text.replace('PAW_PBE C ','PAW_PBE C_sv ')}});assert.equal(variant.checks.find(x=>x.name==='Licensed POTCAR').status,'error');
+});

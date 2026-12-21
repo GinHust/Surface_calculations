@@ -45,12 +45,13 @@
       if(bytes.at(-1)!==10&&bytes.at(-1)!==13)parts.push(new Uint8Array([10]));
       records.push({element,count:model.counts[i],dataset,source:matches[0].path});
     }
-    return {blob:new Blob(parts,{type:'application/octet-stream'}),manifest:{status:'assembled-locally-review-before-use',species_order:model.species,atom_counts:model.counts,datasets:records}};
+    const blob=new Blob(parts,{type:'application/octet-stream'}),text=new TextDecoder().decode(await blob.arrayBuffer());
+    return {blob,text,manifest:{status:'assembled-locally-review-before-use',species_order:model.species,atom_counts:model.counts,datasets:records}};
   }
-  function create(){
-    let host,model=null,poscarName='',entries=[],choices=[],release='POT_GGA_PAW_PBE_54',error='',status='',result=null,version=0,busy=false;
+  function create({onBuilt}={}){
+    let host,model=null,poscarName='',sourceText='',entries=[],choices=[],release='POT_GGA_PAW_PBE_54',error='',status='',result=null,version=0,busy=false;
     const selected=()=>entries.filter(e=>!e.path.includes('POT_GGA_PAW_PBE')||e.path.split('/').includes(release));
-    function reset(){version++;result=null;error='';status='';busy=false;}
+    function reset(){version++;if(result)onBuilt?.(null);result=null;error='';status='';busy=false;}
     function paint(){
       if(!host)return;
       const list=selected();
@@ -63,8 +64,8 @@
       reset();const ticket=version;
       try{
         if(target.dataset.pc==='poscar'){
-          model=null;poscarName='';const file=target.files[0];
-          if(file){if(file.size>5*1024*1024)throw Error('POSCAR exceeds 5 MiB.');const text=await file.text();if(ticket!==version)return;model=parsePOSCAR(text);poscarName=file.name;choices=[...model.species];}
+          model=null;poscarName='';sourceText='';const file=target.files[0];
+          if(file){if(file.size>5*1024*1024)throw Error('POSCAR exceeds 5 MiB.');const text=await file.text();if(ticket!==version)return;model=parsePOSCAR(text);sourceText=text;poscarName=file.name;choices=[...model.species];}
         }else if(target.dataset.pc==='library'){entries=Array.from(target.files).map(identify).filter(Boolean);if(!entries.length)throw Error('No POTCAR datasets found in selected folder.');}
         else if(target.dataset.pc==='release'){release=target.value;}
         else choices[Number(target.dataset.pcBlock)]=target.value;
@@ -77,11 +78,11 @@
       if(action==='manifest'&&result){download('POTCAR.manifest.json',JSON.stringify(result.manifest,null,2));return;}
       if(action!=='build'||busy||!model)return;
       reset();busy=true;const ticket=version;paint();
-      try{const built=await assemble(model,selected(),choices);if(ticket!==version)return;result=built;status='POTCAR ready. Order: '+model.species.join(' → ')+'. '+built.blob.size+' bytes.';}
+      try{const built=await assemble(model,selected(),choices);if(ticket!==version)return;result=built;onBuilt?.(built);status='POTCAR ready. Order: '+model.species.join(' → ')+'. '+built.blob.size+' bytes.';}
       catch(e){if(ticket!==version)return;error=e.message;}
       if(ticket===version){busy=false;paint();}
     }
-    return {mount(element){if(host){host.removeEventListener('change',change);host.removeEventListener('click',click);}host=element;host.addEventListener('change',change);host.addEventListener('click',click);paint();}};
+    return {setPOSCAR(name,text){if(text===sourceText&&name===poscarName)return;sourceText=text||'';poscarName=name||'';reset();model=null;choices=[];if(text){try{model=parsePOSCAR(text);choices=[...model.species];}catch(e){error=e.message;}}paint();},mount(element){if(host){host.removeEventListener('change',change);host.removeEventListener('click',click);}host=element;host.addEventListener('change',change);host.addEventListener('click',click);paint();}};
   }
   const api={parsePOSCAR,identify,readDataset,assemble,create};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
