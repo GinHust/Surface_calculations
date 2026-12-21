@@ -2580,6 +2580,7 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
       &lt;div class=&quot;tabs structure-toolbar&quot; role=&quot;group&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-view=&quot;top&quot; data-sv-text=&quot;top&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-view=&quot;front&quot; data-sv-text=&quot;front&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-view=&quot;side&quot; data-sv-text=&quot;side&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-view=&quot;free&quot; data-sv-text=&quot;free&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;fit&quot; data-sv-text=&quot;fit&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;plus&quot; data-sv-text=&quot;plus&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;minus&quot; data-sv-text=&quot;minus&quot;&gt;&lt;/button&gt;&lt;/div&gt;
       &lt;div class=&quot;structure-stage&quot;&gt;&lt;div class=&quot;structure-canvas&quot; role=&quot;img&quot;&gt;&lt;/div&gt;&lt;div class=&quot;structure-empty&quot; data-sv-text=&quot;empty&quot;&gt;&lt;/div&gt;&lt;/div&gt;
       &lt;p class=&quot;small structure-status&quot; role=&quot;status&quot; aria-live=&quot;polite&quot;&gt;&lt;/p&gt;&lt;p class=&quot;small structure-error&quot; role=&quot;alert&quot; hidden&gt;&lt;/p&gt;
+      &lt;details class=&quot;panel structure-editor&quot;&gt;&lt;summary&gt;Edit periodic structure coordinates&lt;/summary&gt;&lt;p class=&quot;small&quot;&gt;Edit POSCAR text, then validate and reload the 3D preview. This checks file syntax and geometry fields; it does not validate chemistry or convergence.&lt;/p&gt;&lt;label&gt;POSCAR&lt;textarea data-sv-poscar rows=&quot;12&quot; spellcheck=&quot;false&quot;&gt;&lt;/textarea&gt;&lt;/label&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;apply-edits&quot;&gt;Validate and update preview&lt;/button&gt;&lt;/details&gt;
       &lt;div class=&quot;row between&quot;&gt;&lt;div class=&quot;row&quot;&gt;&lt;label class=&quot;check&quot;&gt;&lt;input type=&quot;checkbox&quot; data-sv-cell checked&gt;&lt;span data-sv-text=&quot;cell&quot;&gt;&lt;/span&gt;&lt;/label&gt;&lt;label class=&quot;check&quot;&gt;&lt;input type=&quot;checkbox&quot; data-sv-bonds checked&gt;&lt;span data-sv-text=&quot;bonds&quot;&gt;&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;div class=&quot;row&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;png&quot; data-sv-text=&quot;png&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;clear&quot; data-sv-text=&quot;clear&quot;&gt;&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;
       &lt;p class=&quot;small structure-note&quot; data-sv-text=&quot;hint&quot;&gt;&lt;/p&gt;&lt;p class=&quot;small&quot; data-sv-text=&quot;privacy&quot;&gt;&lt;/p&gt;`;
     const canvas = panel.querySelector(&#x27;.structure-canvas&#x27;);
@@ -2587,6 +2588,7 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
     const error = panel.querySelector(&#x27;.structure-error&#x27;);
     const cell = panel.querySelector(&#x27;[data-sv-cell]&#x27;);
     const bonds = panel.querySelector(&#x27;[data-sv-bonds]&#x27;);
+    const poscarEditor = panel.querySelector(&#x27;[data-sv-poscar]&#x27;);
     let locale = &#x27;en&#x27;, viewer, model, record, angle = &#x27;top&#x27;, pending = false, request = 0, errorKey = &#x27;&#x27;;
     const t = key =&gt; labels[key][locale === &#x27;en&#x27; ? 1 : 0];
     function update() {
@@ -2598,6 +2600,8 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
       panel.querySelectorAll(&#x27;[data-sv-view]&#x27;).forEach(b =&gt; b.setAttribute(&#x27;aria-pressed&#x27;, String(b.dataset.svView === angle)));
       cell.disabled = pending || !record?.hasCell;
       bonds.disabled = pending || !model;
+      panel.querySelector(&#x27;[data-sv-action=&quot;apply-edits&quot;]&#x27;).disabled = pending || !record || record.format !== &#x27;vasp&#x27;;
+      panel.querySelector(&#x27;.structure-editor&#x27;).hidden = !record || record.format !== &#x27;vasp&#x27;;
       status.textContent = pending ? t(&#x27;loading&#x27;) : record ? `${record.name} · ${record.count} ${t(&#x27;loaded&#x27;)} · ${record.hasCell ? &#x27;Å&#x27; : t(&#x27;noCell&#x27;)}${record.demo ? &#x27; · &#x27; + t(&#x27;demo&#x27;) : &#x27;&#x27;}` : &#x27;&#x27;;
       error.hidden = !errorKey;
       error.textContent = errorKey ? t(errorKey) : &#x27;&#x27;;
@@ -2647,6 +2651,7 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
         if (model) { viewer.removeUnitCell(model); viewer.removeModel(model); }
         model = candidate; candidate = null;
         record = {name, count: atoms.length, hasCell: Boolean(model.getCrystData()), demo: isDemo, format: prepared.format, text: prepared.format === &#x27;vasp&#x27; ? text : null};
+        if (poscarEditor) poscarEditor.value = record.text || &#x27;&#x27;;
         style(); orient(&#x27;top&#x27;);
         onLoad?.(record);
       } catch (err) {
@@ -2675,6 +2680,12 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
         case &#x27;clear&#x27;:
           request++; viewer.removeUnitCell(model); viewer.removeAllModels(); viewer.render();
           model = record = null; errorKey = &#x27;&#x27;; update(); onClear?.(); break;
+        case &#x27;apply-edits&#x27;:
+          if (!record || record.format !== &#x27;vasp&#x27;) break;
+          try { prepareFile(record.name, poscarEditor.value); }
+          catch (_) { errorKey = &#x27;invalid&#x27;; update(); break; }
+          load(record.name, () =&gt; Promise.resolve(poscarEditor.value), record.demo);
+          break;
         case &#x27;png&#x27;:
           try { const a = document.createElement(&#x27;a&#x27;); viewer.render(); a.href = viewer.pngURI(); a.download = record.name.replace(/\.[^.]+$/, &#x27;&#x27;) + &#x27;-&#x27; + angle + &#x27;.png&#x27;; a.click(); }
           catch (_) { errorKey = &#x27;export&#x27;; update(); }

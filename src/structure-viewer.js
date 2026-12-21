@@ -125,6 +125,7 @@
       <div class="tabs structure-toolbar" role="group"><button type="button" class="button" data-sv-view="top" data-sv-text="top"></button><button type="button" class="button" data-sv-view="front" data-sv-text="front"></button><button type="button" class="button" data-sv-view="side" data-sv-text="side"></button><button type="button" class="button" data-sv-view="free" data-sv-text="free"></button><button type="button" class="button" data-sv-action="fit" data-sv-text="fit"></button><button type="button" class="button" data-sv-action="plus" data-sv-text="plus"></button><button type="button" class="button" data-sv-action="minus" data-sv-text="minus"></button></div>
       <div class="structure-stage"><div class="structure-canvas" role="img"></div><div class="structure-empty" data-sv-text="empty"></div></div>
       <p class="small structure-status" role="status" aria-live="polite"></p><p class="small structure-error" role="alert" hidden></p>
+      <details class="panel structure-editor"><summary>Edit periodic structure coordinates</summary><p class="small">Edit POSCAR text, then validate and reload the 3D preview. This checks file syntax and geometry fields; it does not validate chemistry or convergence.</p><label>POSCAR<textarea data-sv-poscar rows="12" spellcheck="false"></textarea></label><button type="button" class="button" data-sv-action="apply-edits">Validate and update preview</button></details>
       <div class="row between"><div class="row"><label class="check"><input type="checkbox" data-sv-cell checked><span data-sv-text="cell"></span></label><label class="check"><input type="checkbox" data-sv-bonds checked><span data-sv-text="bonds"></span></label></div><div class="row"><button type="button" class="button" data-sv-action="png" data-sv-text="png"></button><button type="button" class="button" data-sv-action="clear" data-sv-text="clear"></button></div></div>
       <p class="small structure-note" data-sv-text="hint"></p><p class="small" data-sv-text="privacy"></p>`;
     const canvas = panel.querySelector('.structure-canvas');
@@ -132,6 +133,7 @@
     const error = panel.querySelector('.structure-error');
     const cell = panel.querySelector('[data-sv-cell]');
     const bonds = panel.querySelector('[data-sv-bonds]');
+    const poscarEditor = panel.querySelector('[data-sv-poscar]');
     let locale = 'en', viewer, model, record, angle = 'top', pending = false, request = 0, errorKey = '';
     const t = key => labels[key][locale === 'en' ? 1 : 0];
     function update() {
@@ -143,6 +145,8 @@
       panel.querySelectorAll('[data-sv-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.svView === angle)));
       cell.disabled = pending || !record?.hasCell;
       bonds.disabled = pending || !model;
+      panel.querySelector('[data-sv-action="apply-edits"]').disabled = pending || !record || record.format !== 'vasp';
+      panel.querySelector('.structure-editor').hidden = !record || record.format !== 'vasp';
       status.textContent = pending ? t('loading') : record ? `${record.name} · ${record.count} ${t('loaded')} · ${record.hasCell ? 'Å' : t('noCell')}${record.demo ? ' · ' + t('demo') : ''}` : '';
       error.hidden = !errorKey;
       error.textContent = errorKey ? t(errorKey) : '';
@@ -192,6 +196,7 @@
         if (model) { viewer.removeUnitCell(model); viewer.removeModel(model); }
         model = candidate; candidate = null;
         record = {name, count: atoms.length, hasCell: Boolean(model.getCrystData()), demo: isDemo, format: prepared.format, text: prepared.format === 'vasp' ? text : null};
+        if (poscarEditor) poscarEditor.value = record.text || '';
         style(); orient('top');
         onLoad?.(record);
       } catch (err) {
@@ -220,6 +225,12 @@
         case 'clear':
           request++; viewer.removeUnitCell(model); viewer.removeAllModels(); viewer.render();
           model = record = null; errorKey = ''; update(); onClear?.(); break;
+        case 'apply-edits':
+          if (!record || record.format !== 'vasp') break;
+          try { prepareFile(record.name, poscarEditor.value); }
+          catch (_) { errorKey = 'invalid'; update(); break; }
+          load(record.name, () => Promise.resolve(poscarEditor.value), record.demo);
+          break;
         case 'png':
           try { const a = document.createElement('a'); viewer.render(); a.href = viewer.pngURI(); a.download = record.name.replace(/\.[^.]+$/, '') + '-' + angle + '.png'; a.click(); }
           catch (_) { errorKey = 'export'; update(); }
