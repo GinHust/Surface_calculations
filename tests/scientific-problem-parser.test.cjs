@@ -35,6 +35,16 @@ test('validates only ordered blocked draft graphs and never accepts run claims',
   assert.throws(()=>parser.parse('x'.repeat(parser.MAX_TEXT+1)),/12,000/);
 });
 
+test('reviewed parser handoff selects only the minimum compatible input task and retains blockers',()=>{
+  const neb=parser.parse('Compare the activation energy for hydrogen abstraction on diamond (100).');
+  const handoff=parser.inputHandoff(neb,'Quantum ESPRESSO');
+  assert.equal(handoff.task,'neb');assert.equal(handoff.engine,'Quantum ESPRESSO');
+  assert.equal(handoff.structureReady,false);assert.equal(handoff.calculationReady,false);
+  assert(handoff.blockers.includes('coordinates'));
+  const relax=parser.inputHandoff(parser.parse('Calculate adsorption energy of CH3 on diamond (100).'));
+  assert.equal(relax.task,'relax');assert.equal(relax.engine,'VASP');assert.equal(relax.structureReady,false);
+});
+
 test('review UI exports structured drafts and gates application on a review check',()=>{
   const host={innerHTML:'',events:{},addEventListener(type,fn){this.events[type]=fn;},querySelector(){return {textContent:''};}};
   let applied,exported,changed;

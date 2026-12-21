@@ -133,6 +133,14 @@
     if(doc.workflow.calculationHasRun!==false||doc.review?.calculationHasRun!==false)throw Error('Parser output cannot claim that a calculation has run.');
     return doc;
   }
+  function inputHandoff(doc,currentEngine='VASP'){
+    validate(doc);
+    const type=doc.analysis.objective.type;
+    const task=['hydrogen-abstraction','reaction-path','surface-migration'].includes(type)?'neb':'relax';
+    const requested=doc.analysis.method.engine;
+    const engine=requested==='VASP'||requested==='Quantum ESPRESSO'?requested:currentEngine;
+    return {problem:doc.input.text,task,engine,structureReady:false,calculationReady:false,blockers:[...doc.parameters.missingOrAmbiguous.map(x=>x.key),'Reviewed coordinates and convergence protocol are still required.']};
+  }
   function create({initial,onChange,onApply,onExport}={}){
     let host,textValue=typeof initial?.input?.text==='string'?initial.input.text:'',result=initial?(()=>{try{return validate(copy(initial));}catch(_){return null;}})():null,editor=result?JSON.stringify(result,null,2):'',reviewed=false,notice='';
     function snapshot(){return {text:textValue,result:result?copy(result):null,editor,reviewed};}
@@ -160,6 +168,6 @@
     }
     return {mount(target){if(host!==target){host=target;bind();}render();},restore(value){textValue=typeof value?.text==='string'?value.text:'';result=value?.result?(()=>{try{return validate(copy(value.result));}catch(_){return null;}})():null;editor=result?JSON.stringify(result,null,2):'';reviewed=false;notice='';render();},snapshot};
   }
-  const api={SCHEMA,MAX_TEXT,parse,validate,create};
+  const api={SCHEMA,MAX_TEXT,parse,validate,inputHandoff,create};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else scope.SurfaceScientificProblemParser=api;
 })(globalThis);
