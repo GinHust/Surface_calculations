@@ -1,13 +1,13 @@
 /* Deterministic conventional diamond-cubic slab cuts; no relaxation or surface chemistry is inferred. */
 (function(scope){
   'use strict';
-  const facets={100:{h:[1,0,0],u:[0,1,0],v:[0,0,1]},110:{h:[1,1,0],u:[1,-1,0],v:[0,0,1]},111:{h:[1,1,1],u:[1,-1,0],v:[1,0,-1]}};
+  const facets={100:{h:[1,0,0],u:[0,1,0],v:[0,0,1]},110:{h:[1,1,0],u:[-1,1,0],v:[0,0,1]},111:{h:[1,1,1],u:[1,-1,0],v:[1,0,-1]}};
   const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),norm=a=>Math.hypot(...a),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mul=(a,s)=>a.map(x=>x*s),add=(a,b)=>a.map((x,i)=>x+b[i]);
   function build({facet='100',a=3.567,nx=2,ny=2,repeats=4,vacuum=15,fixedBottom=0}={}){
     const f=facets[String(facet).replace(/[()]/g,'')];if(!f)throw Error('Supported diamond facets are (100), (110) and (111).');
     a=Number(a);nx=Number(nx);ny=Number(ny);repeats=Number(repeats);vacuum=Number(vacuum);fixedBottom=Number(fixedBottom);
     if(!Number.isFinite(a)||a<3||a>4.5||![nx,ny,repeats].every(Number.isInteger)||nx<1||ny<1||repeats<2||nx>8||ny>8||repeats>10||!Number.isFinite(vacuum)||vacuum<8||vacuum>40||!Number.isFinite(fixedBottom)||fixedBottom<0)throw Error('Use a=3–4.5 Å, repeats 1–8, thickness 2–10, vacuum 8–40 Å and non-negative fixed-layer depth.');
-    const hnorm=norm(f.h),normal=mul(f.h,1/hnorm),U=mul(f.u,a*nx),V=mul(f.v,a*ny),height=repeats*a*hnorm,C=mul(normal,height+vacuum),uu=dot(U,U),vv=dot(V,V),uv=dot(U,V),det=uu*vv-uv*uv;if(det<1e-9)throw Error('Surface cell is degenerate.');
+    const hnorm=norm(f.h),normal=mul(f.h,1/hnorm),U=mul(f.u,a*nx),V=mul(f.v,a*ny),height=repeats*a*hnorm,C=mul(normal,height+vacuum),uu=dot(U,U),vv=dot(V,V),uv=dot(U,V),det=uu*vv-uv*uv;if(det<1e-9)throw Error('Surface cell is degenerate.');if(fixedBottom>height)throw Error('Fixed bottom depth cannot exceed the slab thickness.');
     const ext=[0,1,2].map(i=>Math.abs(U[i])+Math.abs(V[i])+Math.abs(normal[i])*height),lo=ext.map(x=>Math.floor(-x/a)-2),hi=ext.map(x=>Math.ceil(x/a)+2);
     const fcc=[[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]],basis=[...fcc,...fcc.map(p=>p.map(x=>(x+.25)%1))],atoms=[];
     for(let i=lo[0];i<=hi[0];i++)for(let j=lo[1];j<=hi[1];j++)for(let k=lo[2];k<=hi[2];k++)for(const b of basis){const p=mul([i+b[0],j+b[1],k+b[2]],a),z=dot(p,normal);if(z< -1e-7||z>=height-1e-7)continue;const pu=dot(p,U),pv=dot(p,V),alpha=(pu*vv-pv*uv)/det,beta=(pv*uu-pu*uv)/det;if(alpha< -1e-7||alpha>=1-1e-7||beta< -1e-7||beta>=1-1e-7)continue;const q=add(add(mul(U,alpha),mul(V,beta)),mul(normal,z+vacuum/2));atoms.push({q,z,free:z<fixedBottom?[false,false,false]:[true,true,true]});}

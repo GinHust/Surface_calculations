@@ -2755,13 +2755,13 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
 /* Deterministic conventional diamond-cubic slab cuts; no relaxation or surface chemistry is inferred. */
 (function(scope){
   &#x27;use strict&#x27;;
-  const facets={100:{h:[1,0,0],u:[0,1,0],v:[0,0,1]},110:{h:[1,1,0],u:[1,-1,0],v:[0,0,1]},111:{h:[1,1,1],u:[1,-1,0],v:[1,0,-1]}};
+  const facets={100:{h:[1,0,0],u:[0,1,0],v:[0,0,1]},110:{h:[1,1,0],u:[-1,1,0],v:[0,0,1]},111:{h:[1,1,1],u:[1,-1,0],v:[1,0,-1]}};
   const dot=(a,b)=&gt;a.reduce((s,x,i)=&gt;s+x*b[i],0),norm=a=&gt;Math.hypot(...a),cross=(a,b)=&gt;[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mul=(a,s)=&gt;a.map(x=&gt;x*s),add=(a,b)=&gt;a.map((x,i)=&gt;x+b[i]);
   function build({facet=&#x27;100&#x27;,a=3.567,nx=2,ny=2,repeats=4,vacuum=15,fixedBottom=0}={}){
     const f=facets[String(facet).replace(/[()]/g,&#x27;&#x27;)];if(!f)throw Error(&#x27;Supported diamond facets are (100), (110) and (111).&#x27;);
     a=Number(a);nx=Number(nx);ny=Number(ny);repeats=Number(repeats);vacuum=Number(vacuum);fixedBottom=Number(fixedBottom);
     if(!Number.isFinite(a)||a&lt;3||a&gt;4.5||![nx,ny,repeats].every(Number.isInteger)||nx&lt;1||ny&lt;1||repeats&lt;2||nx&gt;8||ny&gt;8||repeats&gt;10||!Number.isFinite(vacuum)||vacuum&lt;8||vacuum&gt;40||!Number.isFinite(fixedBottom)||fixedBottom&lt;0)throw Error(&#x27;Use a=3–4.5 Å, repeats 1–8, thickness 2–10, vacuum 8–40 Å and non-negative fixed-layer depth.&#x27;);
-    const hnorm=norm(f.h),normal=mul(f.h,1/hnorm),U=mul(f.u,a*nx),V=mul(f.v,a*ny),height=repeats*a*hnorm,C=mul(normal,height+vacuum),uu=dot(U,U),vv=dot(V,V),uv=dot(U,V),det=uu*vv-uv*uv;if(det&lt;1e-9)throw Error(&#x27;Surface cell is degenerate.&#x27;);
+    const hnorm=norm(f.h),normal=mul(f.h,1/hnorm),U=mul(f.u,a*nx),V=mul(f.v,a*ny),height=repeats*a*hnorm,C=mul(normal,height+vacuum),uu=dot(U,U),vv=dot(V,V),uv=dot(U,V),det=uu*vv-uv*uv;if(det&lt;1e-9)throw Error(&#x27;Surface cell is degenerate.&#x27;);if(fixedBottom&gt;height)throw Error(&#x27;Fixed bottom depth cannot exceed the slab thickness.&#x27;);
     const ext=[0,1,2].map(i=&gt;Math.abs(U[i])+Math.abs(V[i])+Math.abs(normal[i])*height),lo=ext.map(x=&gt;Math.floor(-x/a)-2),hi=ext.map(x=&gt;Math.ceil(x/a)+2);
     const fcc=[[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]],basis=[...fcc,...fcc.map(p=&gt;p.map(x=&gt;(x+.25)%1))],atoms=[];
     for(let i=lo[0];i&lt;=hi[0];i++)for(let j=lo[1];j&lt;=hi[1];j++)for(let k=lo[2];k&lt;=hi[2];k++)for(const b of basis){const p=mul([i+b[0],j+b[1],k+b[2]],a),z=dot(p,normal);if(z&lt; -1e-7||z&gt;=height-1e-7)continue;const pu=dot(p,U),pv=dot(p,V),alpha=(pu*vv-pv*uv)/det,beta=(pv*uu-pu*uv)/det;if(alpha&lt; -1e-7||alpha&gt;=1-1e-7||beta&lt; -1e-7||beta&gt;=1-1e-7)continue;const q=add(add(mul(U,alpha),mul(V,beta)),mul(normal,z+vacuum/2));atoms.push({q,z,free:z&lt;fixedBottom?[false,false,false]:[true,true,true]});}
