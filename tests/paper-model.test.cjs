@@ -109,6 +109,17 @@ test('selected L01 geometric slab hands off to the shared structure viewer and i
   assert.match(handedOff.text,/C N H\n239 1 39/);
 });
 
+test('L01 slab preview opens the shared NEB builder with endpoint requirements explicit',()=>{
+  const handlers={},host={innerHTML:'',addEventListener(type,fn){handlers[type]=fn;},querySelector(){return {};}};let selected=null;
+  const pair=model.generatePair(),ui=model.create({profile,createViewer:()=>({mount(){},loadFile(){}}),onOpenNEB(value){selected=value;}});ui.mount(host);
+  handlers.change({stopPropagation(){},target:{hasAttribute:name=>name==='data-pm-accept',checked:true}});
+  handlers.click({stopPropagation(){},target:{closest:()=>({dataset:{pmAction:'generate'}})}});
+  assert.match(host.innerHTML,/Open endpoint &amp; NEB builder/);
+  assert.match(host.innerHTML,/separately reviewed and relaxed initial\/final reaction-state POSCARs/);
+  handlers.click({stopPropagation(){},target:{closest:()=>({dataset:{pmAction:'open-neb'}})}});
+  assert.equal(selected.name,pair.models.find(value=>value.key==='CN').name);
+});
+
 test('L01 handoff replaces generic form defaults with paper protocol and selected slab settings',()=>{
   const pair=model.generatePair(),cn=pair.models.find(value=>value.key==='CN'),cc=pair.models.find(value=>value.key==='CC');
   const transferred=handoff.create(cn,pair.settings);
@@ -116,6 +127,7 @@ test('L01 handoff replaces generic form defaults with paper protocol and selecte
   assert.equal(transferred.cutoff,600);assert.equal(transferred.k,'1 1 1');assert.deepEqual([transferred.relaxKx,transferred.relaxKy,transferred.relaxKz],[1,1,1]);
   assert.equal(transferred.scf,'0.0001');assert.equal(transferred.force,.05);assert.equal(transferred.vacuum,10);assert.equal(transferred.layers,12);
   assert.equal(transferred.nsite,'표면 매입 N');assert.equal(transferred.inputStructure.name,cn.name);assert.equal(transferred.inputStructure.text,cn.text);
+  assert.equal(handoff.create(cc,pair.settings,'neb').task,'neb');assert.throws(()=>handoff.create(cc,pair.settings,'dos'),/supported L01 handoff task/);
   const alternate=handoff.create(cc,{...pair.settings,vacuum:14,pucZ:4});
   assert.equal(alternate.vacuum,14);assert.equal(alternate.layers,8);assert.equal(alternate.nsite,'N-free');
   assert.throws(()=>handoff.create({key:'CN',text:''}),/generated L01/);
