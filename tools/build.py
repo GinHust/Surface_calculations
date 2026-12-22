@@ -74,6 +74,11 @@ if fragment.count(paper_model_marker) != 1:
     raise ValueError('Expected exactly one paper model placeholder')
 paper_model = (ROOT / 'src/paper-model.js').read_text(encoding='utf-8')
 fragment = fragment.replace(paper_model_marker, paper_model.replace('</script', '<\\/script'))
+l01_handoff_marker = '__L01_MODEL_HANDOFF_JS__'
+if fragment.count(l01_handoff_marker) != 1:
+    raise ValueError('Expected exactly one L01 model handoff placeholder')
+l01_handoff = (ROOT / 'src/l01-model-handoff.js').read_text(encoding='utf-8')
+fragment = fragment.replace(l01_handoff_marker, l01_handoff.replace('</script', '<\\/script'))
 hydrogenated_builder_marker = '__HYDROGENATED_SURFACE_BUILDER_JS__'
 if fragment.count(hydrogenated_builder_marker) != 1:
     raise ValueError('Expected exactly one hydrogenated surface builder placeholder')
