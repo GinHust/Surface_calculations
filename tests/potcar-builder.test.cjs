@@ -38,6 +38,9 @@ test('variants are explicit and wrong identities, missing or duplicate data fail
   await assert.rejects(assemble(model,[identify(new File(['bad gzip'],'POTCAR.Si.gz'))],[]));
 });
 test('build integrates module and host into every exported page',()=>{
+  const potcarSource=fs.readFileSync(path.join(__dirname,'..','src/potcar-builder.js'),'utf8');
+  assert.match(potcarSource,/licensed PAW library selected from this computer/);
+  assert.doesNotMatch(potcarSource,/C:\\\\Users\\\\DELL/);
   for(const file of ['index.html','site/index.html','docs/index.html']){
     const text=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
     assert.ok(text.includes('SurfacePotcarBuilder'));
@@ -51,6 +54,7 @@ test('build integrates module and host into every exported page',()=>{
     assert.ok(text.includes('Download complete draft package (.tar)'));
     assert.ok(text.includes('SurfaceHydrogenatedSurfaceBuilder'));
     assert.ok(text.includes('Generate a hydrogenated diamond (100)-(2×1) slab'));
+    assert.ok(!text.includes('C:\\Users\\DELL'));
   }
 });
 test('panel selects local files, builds, and invalidates downloads on release changes',async()=>{
