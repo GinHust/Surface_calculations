@@ -63,6 +63,9 @@ test('paper-to-planner export focuses on two models and a downloadable VASP draf
   assert(byId['prepare-cn-4-to-5'].blockers.some(text=>text.includes('not present')));
   assert(workflow.jobs.every(job=>job.status==='blocked'));assert.equal(byId['neb-cn-4-to-5'].status,'blocked');
   const manifest=JSON.parse(bundle.find(([path])=>path.endsWith('/manifest.json'))[1]);assert.equal(manifest.workflowJobCount,8);assert.equal(manifest.workflowFile,'workflow.json');
+  assert.deepEqual([manifest.paperBenchmarks_eV.CC_4_to_6_effective,manifest.paperBenchmarks_eV.CN_4_to_5_table,manifest.paperBenchmarks_eV.CN_4_to_5_text_approx,manifest.paperBenchmarks_eV.CN_5_to_6_table],[0.959,0.094,0.005,0.571]);
+  assert.match(manifest.paperBenchmarks_eV.discrepancy,/0\.005 eV.*0\.094 eV/);assert.match(bundle.find(([path])=>path.endsWith('/README.md'))[1],/conflicts with the 0\.094 eV Table 1 entry/);
+  const host={innerHTML:'',addEventListener(){}};model.create({profile}).mount(host);assert.match(host.innerHTML,/0\.094 eV/);assert.match(host.innerHTML,/conflicts with the Table 1 entry/);
   const archive=model.zipStore(bundle);assert.equal(archive[0],0x50);assert.equal(archive[1],0x4b);assert(bundle.find(([path])=>path.endsWith('/README.md'))[1].includes('not computed outputs'));
 });
 
