@@ -10,7 +10,8 @@
       task:'relax',engine:'VASP',xc:'PBE',cutoff:600,scf:'0.0001',force:0.05,
       k:'1 1 1',relaxKx:1,relaxKy:1,relaxKz:1,
       spin:'2',charge:0,vacuum,layers,base:0,
-      nsite:model.key==='CN'?'Surface-embedded N':'N-free',
+      // Keep the select's persisted option key; visible labels are localized separately.
+      nsite:model.key==='CN'?'표면 매입 N':'N-free',
       structure:model.name+' · unrelaxed geometric starting guess · review required',
       inputStructure:{name:model.name,text:model.text}
     };

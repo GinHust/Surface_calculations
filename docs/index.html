@@ -3994,7 +3994,8 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
       task:&#x27;relax&#x27;,engine:&#x27;VASP&#x27;,xc:&#x27;PBE&#x27;,cutoff:600,scf:&#x27;0.0001&#x27;,force:0.05,
       k:&#x27;1 1 1&#x27;,relaxKx:1,relaxKy:1,relaxKz:1,
       spin:&#x27;2&#x27;,charge:0,vacuum,layers,base:0,
-      nsite:model.key===&#x27;CN&#x27;?&#x27;Surface-embedded N&#x27;:&#x27;N-free&#x27;,
+      // Keep the select&#x27;s persisted option key; visible labels are localized separately.
+      nsite:model.key===&#x27;CN&#x27;?&#x27;표면 매입 N&#x27;:&#x27;N-free&#x27;,
       structure:model.name+&#x27; · unrelaxed geometric starting guess · review required&#x27;,
       inputStructure:{name:model.name,text:model.text}
     };

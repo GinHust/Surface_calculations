@@ -112,7 +112,7 @@ test('L01 handoff replaces generic form defaults with paper protocol and selecte
   assert.equal(transferred.task,'relax');assert.equal(transferred.engine,'VASP');assert.equal(transferred.xc,'PBE');
   assert.equal(transferred.cutoff,600);assert.equal(transferred.k,'1 1 1');assert.deepEqual([transferred.relaxKx,transferred.relaxKy,transferred.relaxKz],[1,1,1]);
   assert.equal(transferred.scf,'0.0001');assert.equal(transferred.force,.05);assert.equal(transferred.vacuum,10);assert.equal(transferred.layers,12);
-  assert.equal(transferred.nsite,'Surface-embedded N');assert.equal(transferred.inputStructure.name,cn.name);assert.equal(transferred.inputStructure.text,cn.text);
+  assert.equal(transferred.nsite,'표면 매입 N');assert.equal(transferred.inputStructure.name,cn.name);assert.equal(transferred.inputStructure.text,cn.text);
   const alternate=handoff.create(cc,{...pair.settings,vacuum:14,pucZ:4});
   assert.equal(alternate.vacuum,14);assert.equal(alternate.layers,8);assert.equal(alternate.nsite,'N-free');
   assert.throws(()=>handoff.create({key:'CN',text:''}),/generated L01/);
