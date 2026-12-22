@@ -2,6 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const neb=require('../src/neb-path-builder.js');
 const builder=require('../src/adsorption-structure-builder.js');
+const resultParser=require('../src/vasp-result-parser.js');
 const poscar='Test surface\n1\n10 0 0\n0 10 0\n0 0 20\nC H\n1 1\nSelective dynamics\nDirect\n0.5 0.5 0.5 F F F\n0.5 0.5 0.5545 T T T\n';
 test('defines matched clean, combined and isolated CH3 structures with explicit atom balance',()=>{
  const r=builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2});
@@ -20,6 +21,14 @@ test('requires explicit carbon and bonded passivating hydrogen indices and valid
  assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,cc_A:3}),/Review C–C/);
  assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{charge:1}}),/Non-neutral cells need a POTCAR-specific NELECT/);
  const hse=builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{xc:'HSE06'}});assert.match(hse.inputs.incar,/LHFCALC = \.TRUE\./);assert.match(hse.inputs.incar,/HFSCREEN = 0.2/);
+});
+test('adsorption role folders are directly accepted by the output importer using synthetic markers',()=>{
+ const integrationPOSCAR='Import handoff test\n1\n10 0 0\n0 10 0\n0 0 20\nC H\n1 2\nDirect\n0.5 0.5 0.5\n0.5 0.5 0.5545\n0.8 0.8 0.5\n',drafts=builder.build(integrationPOSCAR,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2}),energies={clean:-20,combined:-22,adsorbate:-1.5};
+ const files=['clean','combined','adsorbate'].flatMap(role=>[
+  {name:`CH3-adsorption-question/adsorption/${role}/POSCAR`,text:drafts[role==='clean'?'clean':role==='combined'?'combined':'adsorbate']},
+  {name:`CH3-adsorption-question/adsorption/${role}/OUTCAR`,text:`free energy TOTEN = ${energies[role]} eV\naborting loop because EDIFF is reached\n`}
+ ]);
+ const extracted=resultParser.parse(files);assert.equal(extracted.adsorptionAnalysis.value_eV,-.5);assert.equal(extracted.adsorptionAnalysisIssue,null);assert.equal(extracted.adsorptionAnalysis.references.combined.file,'CH3-adsorption-question/adsorption/combined/OUTCAR');assert.equal(extracted.calculationHasRun,false);
 });
 test('mounted panel exports all three POSCAR, INCAR and reference-appropriate KPOINTS drafts',()=>{
  const old=global.document,elements=[];global.document={createElement(){const e={innerHTML:'',events:{},addEventListener(t,f){this.events[t]=f;},append(child){child.parentElement=this;}};elements.push(e);return e;}};
