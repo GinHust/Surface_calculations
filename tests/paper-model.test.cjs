@@ -36,6 +36,7 @@ test('invalid cells and unsupported repeat choices are rejected instead of produ
 });
 test('paper-to-planner export focuses on two models and a downloadable VASP draft bundle',()=>{
   const pair=model.generatePair(),study=model.buildStudy(pair,profile);
+  assert.deepEqual(model.summarizeConstraints(pair.models.find(item=>item.key==='CN')),{coordinateMode:'Cartesian',atomCount:279,groups:[{flags:'F F T',count:180},{flags:'T T T',count:99}]});
   assert.equal(study.configurations.length,2);assert.equal(study.configurations.filter(c=>c.attachment).length,2);assert.equal(study.groups.length,0);
   assert.equal(study.protocol.cutoff,'600');assert.equal(study.protocol.kpoints,'1 1 1');assert.equal(study.protocol.vacuum,'10');assert.equal(study.protocol.layers,'12');
   assert(study.configurations[0].label.includes('Reference system'));assert(study.configurations[1].label.includes('N-promoted system'));
@@ -64,6 +65,7 @@ test('paper-to-planner export focuses on two models and a downloadable VASP draf
   assert(byId['prepare-cn-4-to-5'].blockers.some(text=>text.includes('not present')));
   assert(workflow.jobs.every(job=>job.status==='blocked'));assert.equal(byId['neb-cn-4-to-5'].status,'blocked');
   const manifest=JSON.parse(bundle.find(([path])=>path.endsWith('/manifest.json'))[1]);assert.equal(manifest.workflowJobCount,8);assert.equal(manifest.workflowFile,'workflow.json');
+  const ccRun=JSON.parse(bundle.find(([path])=>path.endsWith('/01-reference-CC/run-manifest.json'))[1]),cnRun=JSON.parse(bundle.find(([path])=>path.endsWith('/02-nitrogen-CN/run-manifest.json'))[1]);assert.deepEqual(ccRun.selectiveDynamics,model.summarizeConstraints(pair.models[0]));assert.deepEqual(cnRun.selectiveDynamics,model.summarizeConstraints(pair.models[1]));assert.match(bundle.find(([path])=>path.endsWith('/02-nitrogen-CN/README.md'))[1],/F F T: 180 atoms; T T T: 99 atoms/);
   assert.deepEqual([manifest.paperBenchmarks_eV.CC_4_to_6_effective,manifest.paperBenchmarks_eV.CN_4_to_5_table,manifest.paperBenchmarks_eV.CN_4_to_5_text_approx,manifest.paperBenchmarks_eV.CN_5_to_6_table],[0.959,0.094,0.005,0.571]);
   assert.match(manifest.paperBenchmarks_eV.discrepancy,/0\.005 eV.*0\.094 eV/);assert.match(bundle.find(([path])=>path.endsWith('/README.md'))[1],/conflicts with the 0\.094 eV Table 1 entry/);
   const host={innerHTML:'',addEventListener(){}};model.create({profile}).mount(host);assert.match(host.innerHTML,/0\.094 eV/);assert.match(host.innerHTML,/conflicts with the Table 1 entry/);
