@@ -27,3 +27,8 @@ test('mounted panel exports all three POSCAR, INCAR and reference-appropriate KP
   assert(archived.some(([n])=>n==='CH3-adsorption-question/01-clean-slab/INCAR.draft'));assert(archived.some(([n,t])=>n==='CH3-adsorption-question/02-combined-slab-CH3/KPOINTS.draft'&&t.includes('5 5 1')));assert(archived.some(([n,t])=>n==='CH3-adsorption-question/03-isolated-CH3/KPOINTS.draft'&&t.includes('1 1 1')));assert(archived.some(([n])=>n==='CH3-adsorption-question/calculation.json'));
  }finally{global.document=old;}
 });
+test('suggests a bonded top-face C–H pair instead of mixing bottom indices with top adsorption',()=>{
+ const old=global.document,elements=[];global.document={createElement(){const e={innerHTML:'',events:{},addEventListener(t,f){this.events[t]=f;},append(child){child.parentElement=this;}};elements.push(e);return e;}};
+ try{const layered='Two-sided slab\n1\n10 0 0\n0 10 0\n0 0 20\nC H\n2 2\nDirect\n0.5 0.5 0.30\n0.5 0.5 0.70\n0.5 0.5 0.2455\n0.5 0.5 0.7545\n',panel=builder.create(),target={append(e){e.parentElement=this;}};panel.setPOSCAR('layered.vasp',layered);panel.mount(target);assert(elements.at(-1).innerHTML.includes('data-ads="c" value="2"'));assert(elements.at(-1).innerHTML.includes('data-ads="h" value="4"'));assert(elements.at(-1).innerHTML.includes('<option value="top" selected>Top</option>'));}
+ finally{global.document=old;}
+});
