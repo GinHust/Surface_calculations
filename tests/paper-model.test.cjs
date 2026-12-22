@@ -48,6 +48,19 @@ test('paper-to-planner export focuses on two models and a downloadable VASP draf
   assert(paths.includes('L01-two-model-comparison/03-pathway-drafts/CC_4_to_6/INCAR.draft'));
   assert(paths.includes('L01-two-model-comparison/03-pathway-drafts/CN_4_to_5/INCAR.draft'));
   assert(paths.includes('L01-two-model-comparison/03-pathway-drafts/CN_5_to_6/INCAR.draft'));
+  const workflow=JSON.parse(bundle.find(([path])=>path.endsWith('/workflow.json'))[1]);
+  assert.equal(workflow.status,'draft-not-run');assert.equal(workflow.calculationHasRun,false);assert.equal(workflow.jobs.length,8);
+  const byId=Object.fromEntries(workflow.jobs.map(job=>[job.id,job]));
+  assert.deepEqual(byId['prepare-cc-4-to-6'].dependsOn,['relax-cc-surface']);
+  assert.deepEqual(byId['prepare-cn-4-to-5'].dependsOn,['relax-cn-surface']);
+  assert.deepEqual(byId['prepare-cn-5-to-6'].dependsOn,['relax-cn-surface']);
+  assert.deepEqual(byId['neb-cc-4-to-6'].dependsOn,['prepare-cc-4-to-6']);
+  assert.deepEqual(byId['neb-cn-4-to-5'].dependsOn,['prepare-cn-4-to-5']);
+  assert.deepEqual(byId['neb-cn-5-to-6'].dependsOn,['prepare-cn-5-to-6']);
+  const seen=new Set();for(const job of workflow.jobs){assert(job.dependsOn.every(id=>seen.has(id)),`Dependencies must precede ${job.id}`);assert(job.requiredInputs.length&&job.expectedOutputs.length&&job.blockers.length);seen.add(job.id);}
+  assert(byId['prepare-cn-4-to-5'].blockers.some(text=>text.includes('not present')));
+  assert(workflow.jobs.every(job=>job.status==='blocked'));assert.equal(byId['neb-cn-4-to-5'].status,'blocked');
+  const manifest=JSON.parse(bundle.find(([path])=>path.endsWith('/manifest.json'))[1]);assert.equal(manifest.workflowJobCount,8);assert.equal(manifest.workflowFile,'workflow.json');
   const archive=model.zipStore(bundle);assert.equal(archive[0],0x50);assert.equal(archive[1],0x4b);assert(bundle.find(([path])=>path.endsWith('/README.md'))[1].includes('not computed outputs'));
 });
 
