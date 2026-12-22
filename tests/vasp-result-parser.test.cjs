@@ -1,4 +1,4 @@
-const {test}=require('node:test');const assert=require('node:assert/strict');const {parse}=require('../src/vasp-result-parser.js');
+const {test}=require('node:test');const assert=require('node:assert/strict');const {parse,create}=require('../src/vasp-result-parser.js');
 test('extracts final explicit TOTEN and relaxation marker with source file line provenance',()=>{
   const r=parse([{name:'OUTCAR',text:'header\n free energy TOTEN = -123.456 eV\nreached required accuracy - stopping structural energy minimisation'}]);
   assert.equal(r.status,'extracted-reported-values');assert.equal(r.energy.value,-123.456);assert.equal(r.energy.line,2);assert.equal(r.relaxationConverged.line,3);assert.equal(r.calculationHasRun,false);
@@ -10,7 +10,10 @@ test('distinguishes electronic EDIFF convergence from ionic relaxation convergen
   const r=parse([{name:'static/OUTCAR',text:'free energy TOTEN = -10 eV\naborting loop because EDIFF is reached'}]);assert.equal(r.files[0].electronicConverged.line,2);assert.equal(r.files[0].relaxationConverged,null);
 });
 test('extracts maximum force from the final OUTCAR force block',()=>{
-  const text='TOTAL-FORCE (eV/Angst)\n ----\n 0 0 0 0.3 0.4 0\n 1 1 1 0 0 0.2\n ----';const r=parse([{name:'OUTCAR',text}]);assert.equal(r.maxForce.value,.5);assert.equal(r.maxForce.line,3);
+  const text='TOTAL-FORCE (eV/Angst)\n ----\n 0 0 0 0.3 0.4 0\n 1 1 1 0 0 0.2\n ----\nTOTAL-FORCE (eV/Angst)\n ----\n 0 0 0 0.03 0.04 0\n ----';const r=parse([{name:'OUTCAR',text}]);assert.equal(r.maxForce.value,.05);assert.equal(r.maxForce.line,8);assert.deepEqual(r.files[0].forceSteps.map(point=>point.value),[.5,.05]);
+});
+test('renders energy and force convergence plots from uploaded OUTCAR marker series',()=>{
+  const text='free energy TOTEN = -10 eV\nTOTAL-FORCE (eV/Angst)\n ----\n 0 0 0 0.3 0.4 0\n ----\nfree energy TOTEN = -10.2 eV\nTOTAL-FORCE (eV/Angst)\n ----\n 0 0 0 0.03 0.04 0\n ----';const result=parse([{name:'OUTCAR',text}]),handlers={},host={innerHTML:'',addEventListener:(type,handler)=>handlers[type]=handler};create({initial:result}).mount(host);assert.match(host.innerHTML,/reported energy markers/);assert.match(host.innerHTML,/maximum force by force block/);assert.equal((host.innerHTML.match(/<svg /g)||[]).length,2);assert.match(host.innerHTML,/-10\.2/);assert.match(host.innerHTML,/\.05/);
 });
 test('extracts explicit real vibrational modes and labels the one-half mode-energy sum for review',()=>{
   const text=['Eigenvectors and eigenvalues of the dynamical matrix','----------------------------------------------------',' 1 f  =   14.329944 THz    90.037693 2PiTHz   477.995462 cm-1    59.263905 meV',' 2 f  =   20.000000 THz   125.663706 2PiTHz   666.666667 cm-1    82.710000 meV'].join('\n');
