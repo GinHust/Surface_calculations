@@ -11,9 +11,10 @@
   "coordinate_status": "No POSCAR, CONTCAR, CIF, XYZ or other atomic-coordinate file was found in the inspected arXiv v1 source archive. This does not establish that no author coordinates exist elsewhere.",
   "benchmark_notes": {
     "locator": "Main text Table 1 (PBE slab) and §3.2",
-    "table1_ts_eV": {"CC_4_to_6_effective": 0.959, "CN_4_to_5": 0.094, "CN_5_to_6": 0.571},
+    "table1_ts_eV": {"CC_4_to_6_effective": 0.959, "CN_4_to_5": 0.057, "CN_5_to_6": 0.571},
+    "table1_b3lyp_slab_ts_eV": {"CN_4_to_5": 0.094},
     "text_approx_eV": {"CN_4_to_5": 0.005},
-    "discrepancy": "Section 3.2 describes the C–N 4→5 activation energy as approximately 5 meV, while Table 1 lists a 0.094 eV TS entry. Preserve both until the source convention is reconciled.",
+    "discrepancy": "Section 3.2 describes the C–N 4→5 activation energy as approximately 5 meV, while Table 1 PBE slab lists a 0.057 eV TS energy. Table 1's 0.094 eV entry is B3LYP slab and is a separate functional result, not the PBE value. Preserve the PBE prose/table discrepancy and report the functional labels explicitly.",
     "reported_rate_enhancement": "approximately 400-fold; paper-reported kinetic result, not recalculated here",
     "status": "reported-reference-values-not-computed-or-independently-reproduced"
   },

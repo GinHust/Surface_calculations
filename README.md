@@ -70,7 +70,7 @@ The viewer loads 3Dmol.js **2.5.5** from jsDelivr on first use and requires inte
 
 The result reader extracts VASP OUTCAR `f=` / `f/i=` vibrational frequency rows and their file/line locations. It reports a one-half sum of listed real-mode energies as a review-only ZPE estimate only when no imaginary mode is present; an imaginary mode suppresses that estimate. The reader does not verify the mobile-atom scope or mode completeness, and an imaginary-mode count alone does not establish a transition state. These records follow VASP's [finite-difference phonon output format](https://vasp.at/wiki/Phonons_from_finite_differences).
 
-Results and example free-energy barriers are synthetic. L01 now labels the PBE Table 1 entries as paper references and records an unresolved discrepancy between the C–N 4→5 Table 1 TS entry (0.094 eV) and the §3.2 prose (~0.005 eV). The reported ~400-fold rate is not recalculated by this demo. Other quantitative literature values remain unverified. Source links and verification limits are documented in the research notes. This is a static prototype, not a shared research database or a restricted-access collaboration service.
+Results and example free-energy barriers are synthetic. L01 records the PBE Table 1 C–N 4→5 TS entry (0.057 eV), the separate B3LYP slab entry (0.094 eV), and the unresolved difference from the §3.2 prose (~0.005 eV). The reported ~400-fold rate is not recalculated by this demo. Other quantitative literature values remain unverified. Source links and verification limits are documented in the research notes. This is a static prototype, not a shared research database or a restricted-access collaboration service.
 
 ## Repository structure
 
