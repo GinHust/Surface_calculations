@@ -94,6 +94,17 @@ test('L01 screen defines the eight dependency-gated jobs before optional structu
   assert.equal((host.innerHTML.match(/Blocked · \d+ review items/g)||[]).length,8);
 });
 
+test('selected L01 geometric slab hands off to the shared structure viewer and input state',()=>{
+  const handlers={},host={innerHTML:'',addEventListener(type,fn){handlers[type]=fn;},querySelector(){return {};}};let handedOff=null;
+  const pair=model.generatePair(),ui=model.create({profile,createViewer:()=>({mount(){},loadFile(){}}),onUseModel(value){handedOff=value;}});ui.mount(host);
+  handlers.change({stopPropagation(){},target:{hasAttribute:name=>name==='data-pm-accept',checked:true}});
+  handlers.click({stopPropagation(){},target:{closest:()=>({dataset:{pmAction:'generate'}})}});
+  assert.match(host.innerHTML,/Use this unrelaxed slab in Problem &amp; Conditions/);
+  handlers.click({stopPropagation(){},target:{closest:()=>({dataset:{pmAction:'use-model'}})}});
+  assert.equal(handedOff.name,pair.models.find(value=>value.key==='CN').name);
+  assert.match(handedOff.text,/C N H\n239 1 39/);
+});
+
 test('planner accepts a generated study without replacing existing problems or losing coordinate files',()=>{
   const ui=planner.create({sources,parser:viewer.prepareFile});const original=ui.snapshot();const study=model.buildStudy(model.generatePair(),profile);
   assert.equal(ui.addStudy(study),true);const result=ui.snapshot();assert.equal(result.studies.length,2);assert.equal(result.studies[0].id,original.studies[0].id);assert.equal(result.activeId,study.id);assert.equal(result.studies[1].configurations.filter(c=>c.attachment).length,2);
