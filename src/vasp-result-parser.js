@@ -72,6 +72,16 @@
     const first=meshes[0];if(meshes.some(mesh=>mesh.mode!==first.mode||mesh.mesh.some((value,index)=>value!==first.mesh[index])||mesh.shift.some((value,index)=>Math.abs(value-first.shift[index])>1e-8)))return 'Path barrier withheld: effective KPOINTS mode, mesh and shift must match across all NEB images.';
     return null;
   }
+  function parsePoscarGeometry(text){
+    const lines=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/),scales=(lines[1]||'').trim().split(/\s+/).map(Number),rawCell=lines.slice(2,5).map(line=>line.trim().split(/\s+/).slice(0,3).map(Number));
+    if(![1,3].includes(scales.length)||scales.some(value=>!Number.isFinite(value))||scales.length===1&&scales[0]===0||scales.length===3&&scales.some(value=>value<=0)||rawCell.length!==3||rawCell.some(row=>row.length!==3||row.some(value=>!Number.isFinite(value))))return null;
+    const determinant=rawCell[0][0]*(rawCell[1][1]*rawCell[2][2]-rawCell[1][2]*rawCell[2][1])-rawCell[0][1]*(rawCell[1][0]*rawCell[2][2]-rawCell[1][2]*rawCell[2][0])+rawCell[0][2]*(rawCell[1][0]*rawCell[2][1]-rawCell[1][1]*rawCell[2][0]);if(Math.abs(determinant)<1e-12)return null;
+    const scalar=scales.length===1?(scales[0]<0?Math.cbrt(Math.abs(scales[0]/determinant)):scales[0]):1,cell=rawCell.map(row=>row.map((value,index)=>value*(scales.length===3?scales[index]:scalar))),species=(lines[5]||'').trim().split(/\s+/),counts=(lines[6]||'').trim().split(/\s+/).map(Number);
+    if(!species.length||species.some(element=>!/^[A-Z][a-z]?$/.test(element))||new Set(species).size!==species.length||counts.length!==species.length||counts.some(value=>!Number.isSafeInteger(value)||value<1))return null;
+    const atomCount=counts.reduce((sum,value)=>sum+value,0),selective=/^s/i.test((lines[7]||'').trim()),mode=(lines[selective?8:7]||'').trim(),coordinates=lines.slice(selective?9:8, (selective?9:8)+atomCount);
+    if(atomCount<1||!/^(?:Direct|Cartesian|K)/i.test(mode)||coordinates.length!==atomCount||coordinates.some(line=>{const fields=line.trim().split(/\s+/);return fields.length<(selective?6:3)||fields.slice(0,3).some(value=>!Number.isFinite(Number(value)))||selective&&fields.slice(3,6).some(value=>!/^(?:T|F)$/i.test(value));}))return null;
+    return {species,counts,cell};
+  }
   function parse(files){
     if(!Array.isArray(files)||!files.length)throw Error('Upload an OUTCAR, OSZICAR or vasprun.xml file.');
     const records=[];
@@ -95,7 +105,7 @@
       const electronicConverged=lines.findIndex(line=>/aborting loop because EDIFF is reached/i.test(line));
       const iterations=lines.filter(line=>/^\s*(?:DAV|RMM|CG|F)\s*:\s*\d+/i.test(line)).length;
       const vibrationalAnalysis=/outcar/i.test(file.name)?parseVibrations(lines,file.name):null;
-      let structure=null;if(/poscar(?:\.|$)/i.test(file.name)){const species=(lines[5]||'').trim().split(/\s+/),counts=(lines[6]||'').trim().split(/\s+/).map(Number);let scale=Number((lines[1]||'').trim());const cell=lines.slice(2,5).map(x=>x.trim().split(/\s+/).slice(0,3).map(Number));if(Number.isFinite(scale)&&scale>0&&cell.length===3&&cell.flat().every(Number.isFinite)&&species.length===counts.length&&counts.every(x=>Number.isInteger(x)&&x>0))structure={species,counts,cell:cell.map(row=>row.map(x=>x*scale))};}
+      let structure=null;if(/poscar(?:\.|$)/i.test(file.name))structure=parsePoscarGeometry(file.text);
       let maxForce=null;const forceSteps=[];for(let i=0;i<lines.length;i++){if(!/TOTAL-FORCE\s*\(eV\/Angst\)/i.test(lines[i]))continue;let values=[];for(let j=i+2;j<lines.length;j++){const parts=lines[j].trim().split(/\s+/);if(parts.length<6||parts.slice(0,6).some(v=>!Number.isFinite(Number(v))))break;values.push(Math.hypot(Number(parts[3]),Number(parts[4]),Number(parts[5])));}if(values.length){maxForce={value:Math.max(...values),unit:'eV/Å',file:file.name,line:i+3,marker:'maximum force in last TOTAL-FORCE block'};forceSteps.push({index:forceSteps.length+1,value:maxForce.value,file:file.name,line:i+3,marker:'maximum force in TOTAL-FORCE block'});}}
       const kind=/(?:^|[\\/])vasprun\.xml$/i.test(file.name)?'vasprun.xml':/outcar/i.test(file.name)?'OUTCAR':/oszicar/i.test(file.name)?'OSZICAR':/kpoints(?:\.draft)?(?:\.|$)/i.test(lower)?'KPOINTS':/poscar(?:\.draft)?(?:\.|$)/i.test(lower)?'POSCAR':'unknown';records.push({file:file.name,kind,energyCount:energies.length,energies,structure,method:kind==='OUTCAR'?parseMethod(lines,file.name):null,kpoints:kind==='KPOINTS'?parseKpoints(lines,file.name):null,relaxationConverged:converged>=0?{value:true,file:file.name,line:converged+1,marker:'reached required accuracy'}:null,electronicConverged:electronicConverged>=0?{value:true,file:file.name,line:electronicConverged+1,marker:'aborting loop because EDIFF is reached'}:null,maxForce,forceSteps,electronicIterationLines:iterations,vibrationalAnalysis});
     }
