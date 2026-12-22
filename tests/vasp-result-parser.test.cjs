@@ -51,17 +51,25 @@ test('rejects unsafe or structurally invalid vasprun XML without evaluating enti
 });
 test('computes adsorption energy from explicit balanced and converged three-run references',()=>{
   const pos=(species,counts,cell='4 0 0|0 4 0|0 0 15')=>['model','1',...cell.split('|'),species,counts,'Direct',...species.split(' ').map((_,i)=>`${i/10} 0 0`)].join('\n');
-  const out=e=>`free energy TOTEN = ${e} eV\naborting loop because EDIFF is reached\\nreached required accuracy - stopping structural energy minimisation`;
+  const out=(e,titles=['PAW_PBE C 08Apr2002'])=>`ENCUT = 500.0000 eV\nPREC = Accurate\nGGA = PE\nISPIN = 2\nISMEAR = 0\nSIGMA = 0.050000\nEDIFF = 1E-6\n${titles.map(title=>'TITEL = '+title).join('\n')}\nfree energy TOTEN = ${e} eV\naborting loop because EDIFF is reached\nreached required accuracy - stopping structural energy minimisation`;
   const r=parse([
-    {name:'adsorption/clean/OUTCAR',text:out(-10)},{name:'adsorption/clean/POSCAR',text:pos('C','2')},
-    {name:'adsorption/adsorbate/OUTCAR',text:out(-.5)},{name:'adsorption/adsorbate/POSCAR',text:pos('H','1','8 0 0|0 8 0|0 0 20')},
-    {name:'adsorption/combined/OUTCAR',text:out(-11)},{name:'adsorption/combined/POSCAR',text:pos('C H','2 1')}
+    {name:'adsorption/clean/OUTCAR',text:out(-10,['PAW_PBE C 08Apr2002'])},{name:'adsorption/clean/POSCAR',text:pos('C','2')},
+    {name:'adsorption/adsorbate/OUTCAR',text:out(-.5,['PAW_PBE H 15Jun2001'])},{name:'adsorption/adsorbate/POSCAR',text:pos('H','1','8 0 0|0 8 0|0 0 20')},
+    {name:'adsorption/combined/OUTCAR',text:out(-11,['PAW_PBE C 08Apr2002','PAW_PBE H 15Jun2001'])},{name:'adsorption/combined/POSCAR',text:pos('C H','2 1')}
   ]);
   assert.equal(r.adsorptionAnalysis.value_eV,-.5);assert.equal(r.adsorptionAnalysis.formula,'E_ads = E(combined) − E(clean slab) − E(isolated adsorbate)');assert.equal(r.adsorptionAnalysis.references.combined.composition.C,2);
 });
 test('withholds adsorption energy when atom balance or convergence evidence is missing',()=>{
-  const pos=(sp,n)=>['model','1','4 0 0','0 4 0','0 0 15',sp,n,'Direct','0 0 0'].join('\n'),out=(e,ok=true)=>`free energy TOTEN = ${e} eV${ok?'\naborting loop because EDIFF is reached\nreached required accuracy - stopping structural energy minimisation':''}`;
-  const files=[{name:'adsorption/clean/OUTCAR',text:out(-10)},{name:'adsorption/clean/POSCAR',text:pos('C','2')},{name:'adsorption/adsorbate/OUTCAR',text:out(-.5)},{name:'adsorption/adsorbate/POSCAR',text:pos('H','1')},{name:'adsorption/combined/OUTCAR',text:out(-11)},{name:'adsorption/combined/POSCAR',text:pos('C H','2 2')}];
+  const pos=(sp,n)=>['model','1','4 0 0','0 4 0','0 0 15',sp,n,'Direct','0 0 0'].join('\n'),out=(e,titles=['PAW_PBE C 08Apr2002'],ok=true)=>`ENCUT = 500.0000 eV\nPREC = Accurate\nGGA = PE\nISPIN = 2\nISMEAR = 0\nSIGMA = 0.05\nEDIFF = 1E-6\n${titles.map(title=>'TITEL = '+title).join('\n')}\nfree energy TOTEN = ${e} eV${ok?'\naborting loop because EDIFF is reached\nreached required accuracy - stopping structural energy minimisation':''}`;
+  const files=[{name:'adsorption/clean/OUTCAR',text:out(-10,['PAW_PBE C 08Apr2002'])},{name:'adsorption/clean/POSCAR',text:pos('C','2')},{name:'adsorption/adsorbate/OUTCAR',text:out(-.5,['PAW_PBE H 15Jun2001'])},{name:'adsorption/adsorbate/POSCAR',text:pos('H','1')},{name:'adsorption/combined/OUTCAR',text:out(-11,['PAW_PBE C 08Apr2002','PAW_PBE H 15Jun2001'])},{name:'adsorption/combined/POSCAR',text:pos('C H','2 2')}];
   assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/composition/);
   files[5].text=pos('C H','2 1');files[2].text=`free energy TOTEN = -.5 eV\nreached required accuracy - stopping structural energy minimisation`;assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/electronic EDIFF/);
+});
+test('withholds adsorption energy when OUTCAR method tags or shared-species PAW titles differ',()=>{
+ const pos=(sp,n)=>['model','1','4 0 0','0 4 0','0 0 15',sp,n,'Direct','0 0 0'].join('\n'),out=(energy,spin=2,titles=['PAW_PBE C 08Apr2002'])=>`ENCUT = 500.0000 eV\nPREC = Accurate\nGGA = PE\nISPIN = ${spin}\nISMEAR = 0\nSIGMA = 0.05\nEDIFF = 1E-6\n${titles.map(title=>'TITEL = '+title).join('\n')}\nfree energy TOTEN = ${energy} eV\naborting loop because EDIFF is reached`;
+ const files=[{name:'adsorption/clean/OUTCAR',text:out(-10)},{name:'adsorption/clean/POSCAR',text:pos('C','2')},{name:'adsorption/adsorbate/OUTCAR',text:out(-1,2,['PAW_PBE H 15Jun2001'])},{name:'adsorption/adsorbate/POSCAR',text:pos('H','1')},{name:'adsorption/combined/OUTCAR',text:out(-11,2,['PAW_PBE C 08Apr2002','PAW_PBE H 15Jun2001'])},{name:'adsorption/combined/POSCAR',text:pos('C H','2 1')}];
+ files[4].text=out(-11,1);assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/ISPIN differs/);
+ files[4].text=out(-11,2,['PAW_PBE C 08Apr2002','PAW_PBE H 15Jun2001']).replace('ISPIN = 2\n','');assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/missing ISPIN/);
+ files[4].text=out(-11).replace('EDIFF = 1E-6','EDIFF = 1E-5').replace('TITEL = PAW_PBE C 08Apr2002\n','TITEL = PAW_PBE C 08Apr2002\nTITEL = PAW_PBE H 15Jun2001\n');assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/EDIFF differs/);
+ files[4].text=out(-11,2,['PAW_PBE C 06Sep2000','PAW_PBE H 15Jun2001']);assert.equal(parse(files).adsorptionAnalysis,null);assert.match(parse(files).adsorptionAnalysisIssue,/POTCAR TITEL differs.*C/);
 });

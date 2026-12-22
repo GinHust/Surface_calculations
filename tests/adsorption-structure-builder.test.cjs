@@ -30,9 +30,10 @@ test('app keeps the CH3 matched-reference spin protocol independent of the globa
 });
 test('adsorption role folders are directly accepted by the output importer using synthetic markers',()=>{
  const integrationPOSCAR='Import handoff test\n1\n10 0 0\n0 10 0\n0 0 20\nC H\n1 2\nDirect\n0.5 0.5 0.5\n0.5 0.5 0.5545\n0.8 0.8 0.5\n',drafts=builder.build(integrationPOSCAR,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2}),energies={clean:-20,combined:-22,adsorbate:-1.5};
+ const outcar=`ENCUT = 500.0000 eV\nPREC = Accurate\nGGA = PE\nISPIN = 2\nISMEAR = 0\nSIGMA = 0.05\nEDIFF = 1E-6\nTITEL = PAW_PBE C 08Apr2002\nTITEL = PAW_PBE H 15Jun2001\n`;
  const files=['clean','combined','adsorbate'].flatMap(role=>[
   {name:`CH3-adsorption-question/adsorption/${role}/POSCAR`,text:drafts[role==='clean'?'clean':role==='combined'?'combined':'adsorbate']},
-  {name:`CH3-adsorption-question/adsorption/${role}/OUTCAR`,text:`free energy TOTEN = ${energies[role]} eV\naborting loop because EDIFF is reached\n`}
+  {name:`CH3-adsorption-question/adsorption/${role}/OUTCAR`,text:`${outcar}free energy TOTEN = ${energies[role]} eV\naborting loop because EDIFF is reached\n`}
  ]);
  const extracted=resultParser.parse(files);assert.equal(extracted.adsorptionAnalysis.value_eV,-.5);assert.equal(extracted.adsorptionAnalysisIssue,null);assert.equal(extracted.adsorptionAnalysis.references.combined.file,'CH3-adsorption-question/adsorption/combined/OUTCAR');assert.equal(extracted.calculationHasRun,false);
 });
