@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {validate,summarizeSelectiveDynamics}=require('../src/vasp-input-validator.js');
+const {validate,summarizeSelectiveDynamics,inspectGeometry}=require('../src/vasp-input-validator.js');
 test('reports POSCAR selective dynamics by coordinate direction without treating them as fixed layers',()=>{
   const poscar=['Diamond slab','1','4 0 0','0 4 0','0 0 18','C H','2 1','Selective dynamics','Direct','0 0 0 F F T','.5 .5 .5 F F T','.25 .25 .25 T T T'].join('\n');
   const summary=summarizeSelectiveDynamics(poscar);assert.equal(summary.atomCount,3);assert.equal(summary.selective,true);assert.equal(summary.coordinateMode,'Direct (fractional lattice directions)');assert.deepEqual(summary.groups,[{flags:'F F T',count:2},{flags:'T T T',count:1}]);assert.deepEqual(summary.freeCounts,[1,1,3]);
@@ -21,6 +21,12 @@ test('DOS drafts use their own required INCAR set',()=>{
 test('validates scaled cell geometry and periodic minimum-image overlaps',()=>{
   const poscar=['Diamond cell','1','4 0 0','0 4 0','0 0 18','C','2','Direct','0 0 0','0.95 0 0'].join('\n'),r=validate({...files,POSCAR:poscar});
   assert.equal(r.status,'invalid');assert.match(r.errors.find(x=>x.includes('Near-overlap')),/0\.2000 Å/);assert.match(r.checks.find(x=>x.name==='Cell geometry').detail,/volume: 288\.00000 Å³/);
+});
+test('path-image geometry screen reports close periodic pairs and keeps chemistry review explicit',()=>{
+  const close=['Interpolated image','1','4 0 0','0 4 0','0 0 18','C','2','Direct','0 0 0','0.95 0 0'].join('\n'),near=inspectGeometry(close);
+  assert.equal(near.level,'error');assert.match(near.detail,/Near-overlap/);assert(Math.abs(near.distance-.2)<1e-12);
+  const clean=inspectGeometry(files.POSCAR);assert.equal(clean.level,'ok');assert.match(clean.detail,/does not validate bonding or chemistry/);
+  assert.equal(inspectGeometry('invalid').level,'invalid');
 });
 test('supports VASP target-volume and anisotropic POSCAR scaling with Cartesian coordinates',()=>{
   const target=['Volume-scaled cell','-64','1 0 0','0 1 0','0 0 1','C H','1 1','Cartesian','0 0 0','0.5 0.5 0.5'].join('\n'),r=validate({...files,POSCAR:target});

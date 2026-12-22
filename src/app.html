@@ -143,7 +143,7 @@ const structureViewer=SurfaceStructureViewer.create({
 });
 diamondSlabBuilder=SurfaceDiamondSlabBuilder.create({onBuild(model){state.inputStructure={name:model.name,text:model.text};state.structure=model.name+' · '+(model.termination||'bare surface')+' · unrelaxed starting geometry';state.generated=false;state.stage=0;files={};structureViewer.loadFile(model.name,model.text);save();}});
 structureConfigurationBuilder=SurfaceStructureConfiguration.create({initial:state.configurationDraft||{source:state.inputStructure},onChange(value){localPotcar=null;state.configurationDraft=value;state.inputStructure={name:value.result.name,text:value.result.text};state.structure=value.result.name+' · unrelaxed substitution draft';state.generated=false;state.stage=0;files={};structureViewer.loadFile(value.result.name,value.result.text);save();}});
-nebPathBuilder=SurfaceNEBPathBuilder.create({archiveWriter:SurfacePaperModel.zipStore,createViewer:()=>SurfaceStructureViewer.create()});
+nebPathBuilder=SurfaceNEBPathBuilder.create({archiveWriter:SurfacePaperModel.zipStore,createViewer:()=>SurfaceStructureViewer.create(),geometryInspector:text=>SurfaceVaspInputValidator.inspectGeometry(text)});
 hydrogenAbstractionBuilder=SurfaceHydrogenAbstractionBuilder.create({archiveWriter:SurfacePaperModel.zipStore});
 adsorptionStructureBuilder=SurfaceAdsorptionStructureBuilder.create({archiveWriter:SurfacePaperModel.zipStore,onStructurePreview({name,text}){structureViewer.loadFile(name,text);}});
 function plan(){return '<div class="row">'+go('define','← Question suggestions & research synthesis')+'</div><div id="sl-planner-host" data-user-content></div>';}
