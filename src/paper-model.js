@@ -73,6 +73,17 @@
     const centralBytes=concat(central),end=new Uint8Array(22),e=new DataView(end.buffer);u32(e,0,0x06054b50);u16(e,4,0);u16(e,6,0);u16(e,8,files.length);u16(e,10,files.length);u32(e,12,centralBytes.length);u32(e,16,offset);u16(e,20,0);
     return concat([...local,centralBytes,end]);
   }
+  function validateWorkflow(plan){
+    if(!plan||plan.schema!=='surface-compute/l01-two-model-workflow/v1'||plan.status!=='draft-not-run'||plan.calculationHasRun!==false||typeof plan.objective!=='string'||!plan.objective.trim()||typeof plan.comparisonRule!=='string'||!plan.comparisonRule.trim()||!Array.isArray(plan.jobs)||plan.jobs.length<1||plan.jobs.length>32)throw new Error('L01 workflow must be a bounded, explicitly blocked research plan.');
+    const seen=new Set();
+    for(const job of plan.jobs){
+      if(!job||typeof job.id!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(job.id)||seen.has(job.id)||typeof job.task!=='string'||job.status!=='blocked'||!Array.isArray(job.dependsOn)||job.dependsOn.some(id=>typeof id!=='string'||!seen.has(id))||new Set(job.dependsOn).size!==job.dependsOn.length)throw new Error('L01 workflow jobs must have unique safe IDs and depend only on earlier blocked jobs.');
+      for(const field of ['requiredInputs','expectedOutputs','blockers'])if(!Array.isArray(job[field])||job[field].length<1||job[field].some(value=>typeof value!=='string'||!value.trim()))throw new Error(`L01 workflow job ${job.id} needs non-empty ${field}.`);
+      if(typeof job.directory!=='string'||!job.directory||job.directory.startsWith('/')||job.directory.split('/').some(part=>part==='..'||!part))throw new Error(`L01 workflow job ${job.id} has an unsafe directory.`);
+      seen.add(job.id);
+    }
+    return true;
+  }
   function calculationBundle(pair,profile){
     const p=pair.settings,files=[],add=(path,body)=>files.push([path,body.endsWith('\n')?body:body+'\n']);
     const root='L01-two-model-comparison/';
@@ -106,6 +117,7 @@
     ];
     for(const [name,title] of neb){const prepare='prepare-'+name.toLowerCase().replaceAll('_','-');workflowJobs.push({id:'neb-'+name.toLowerCase().replaceAll('_','-'),task:'neb',status:'blocked',dependsOn:[prepare],directory:'03-pathway-drafts/'+name,requiredInputs:['reviewed endpoint POSCARs from '+prepare,'draft INCAR and KPOINTS in '+'03-pathway-drafts/'+name+'/','matching licensed PAW datasets and verified atom order'],expectedOutputs:['image folders 00–06','OUTCAR','neb.dat','reviewed transition-state candidate'],blockers:['Endpoints and image coordinates are not supplied or generated.','Review path continuity, image count, optimizer, spin and convergence before execution.','A maximum image is only a candidate; verify the transition state and reaction mode.'],path:title});}
     const workflow={schema:'surface-compute/l01-two-model-workflow/v1',status:'draft-not-run',calculationHasRun:false,objective:'Compare paper-defined, path-specific carbon-insertion activation barriers for the N-free C–C and surface C–N models.',comparisonRule:'Compare each barrier with the preceding minimum on its own path. Never subtract raw total energies across C–C and C–N compositions.',jobs:workflowJobs};
+    validateWorkflow(workflow);
     add(root+'workflow.json',JSON.stringify(workflow,null,2));
     add(root+'manifest.json',JSON.stringify({status:'draft-not-run',paper:{id:profile.source_id,title:profile.title,version:profile.version,url:profile.url},researchQuestion:'Does surface-embedded nitrogen lower the carbon-insertion barrier at a diamond (100) dimer?',models:targets.map(({model,dir,title,focus})=>({id:model.key,directory:dir,role:title,focus,coordinateFile:dir+'/POSCAR'})),workflowFile:'workflow.json',workflowJobCount:workflow.jobs.length,comparison:{primaryMetric:'within-branch activation barrier',branches:['C–C 4→6','C–N 4→5→6'],crossCompositionTotalEnergySubtraction:false},paperBenchmarks_eV:{CC_4_to_6:0.959,CN_4_to_5:0.057,CN_5_to_6:0.283,source:'Main text Table 1; benchmarks only, not generated results'},missingReactionEndpoints:true,calculationHasRun:false},null,2));
     return files;
@@ -140,6 +152,6 @@
     }
     return {mount(target){if(host!==target){host=target;bind();}render();},restore(value){options={...DEFAULTS,...value};pair=null;render();}};
   }
-  const api={DEFAULTS,settings,generatePair,buildStudy,calculationBundle,zipStore,create};
+  const api={DEFAULTS,settings,generatePair,buildStudy,validateWorkflow,calculationBundle,zipStore,create};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else scope.SurfacePaperModel=api;
 })(globalThis);

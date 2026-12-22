@@ -49,6 +49,7 @@ test('paper-to-planner export focuses on two models and a downloadable VASP draf
   assert(paths.includes('L01-two-model-comparison/03-pathway-drafts/CN_4_to_5/INCAR.draft'));
   assert(paths.includes('L01-two-model-comparison/03-pathway-drafts/CN_5_to_6/INCAR.draft'));
   const workflow=JSON.parse(bundle.find(([path])=>path.endsWith('/workflow.json'))[1]);
+  assert.equal(model.validateWorkflow(workflow),true);
   assert.equal(workflow.status,'draft-not-run');assert.equal(workflow.calculationHasRun,false);assert.equal(workflow.jobs.length,8);
   const byId=Object.fromEntries(workflow.jobs.map(job=>[job.id,job]));
   assert.deepEqual(byId['prepare-cc-4-to-6'].dependsOn,['relax-cc-surface']);
@@ -62,6 +63,19 @@ test('paper-to-planner export focuses on two models and a downloadable VASP draf
   assert(workflow.jobs.every(job=>job.status==='blocked'));assert.equal(byId['neb-cn-4-to-5'].status,'blocked');
   const manifest=JSON.parse(bundle.find(([path])=>path.endsWith('/manifest.json'))[1]);assert.equal(manifest.workflowJobCount,8);assert.equal(manifest.workflowFile,'workflow.json');
   const archive=model.zipStore(bundle);assert.equal(archive[0],0x50);assert.equal(archive[1],0x4b);assert(bundle.find(([path])=>path.endsWith('/README.md'))[1].includes('not computed outputs'));
+});
+
+test('L01 workflow validator rejects runnable claims, unsafe or duplicate jobs, invalid dependencies and incomplete review records',()=>{
+  const valid=JSON.parse(model.calculationBundle(model.generatePair(),profile).find(([path])=>path.endsWith('/workflow.json'))[1]);
+  const invalid=mutate=>{const value=JSON.parse(JSON.stringify(valid));mutate(value);assert.throws(()=>model.validateWorkflow(value));};
+  invalid(value=>{value.calculationHasRun=true;});
+  invalid(value=>{value.jobs[0].status='ready';});
+  invalid(value=>{value.jobs[0].id='../escape';});
+  invalid(value=>{value.jobs[1].id=value.jobs[0].id;});
+  invalid(value=>{value.jobs[0].dependsOn=['neb-cn-4-to-5'];});
+  invalid(value=>{value.jobs[0].requiredInputs=[];});
+  invalid(value=>{value.jobs[0].blockers=['  '];});
+  invalid(value=>{value.jobs[0].directory='../outside';});
 });
 
 test('planner accepts a generated study without replacing existing problems or losing coordinate files',()=>{
