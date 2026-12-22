@@ -2472,6 +2472,8 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
     const [a, b, c] = m;
     return a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
   }
+  function inverse3(m){const d=determinant(m);if(!Number.isFinite(d)||Math.abs(d)&lt;1e-12)return null;return [[m[1][1]*m[2][2]-m[1][2]*m[2][1],m[0][2]*m[2][1]-m[0][1]*m[2][2],m[0][1]*m[1][2]-m[0][2]*m[1][1]],[m[1][2]*m[2][0]-m[1][0]*m[2][2],m[0][0]*m[2][2]-m[0][2]*m[2][0],m[0][2]*m[1][0]-m[0][0]*m[1][2]],[m[1][0]*m[2][1]-m[1][1]*m[2][0],m[0][1]*m[2][0]-m[0][0]*m[2][1],m[0][0]*m[1][1]-m[0][1]*m[1][0]]].map(row=&gt;row.map(v=&gt;v/d));}
+  function rowMul(a,m){return [0,1,2].map(j=&gt;a[0]*m[0][j]+a[1]*m[1][j]+a[2]*m[2][j]);}
   // Normalize VASP scaling to 1 before passing to 3Dmol, whose VASP parser
   // does not support negative volumes or three independent scale factors.
   function normalizePOSCAR(text) {
@@ -2525,6 +2527,28 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
       return {format: &#x27;vasp&#x27;, text: normalizePOSCAR(text)};
     }
     fail(&#x27;format&#x27;);
+  }
+  function parseEditablePOSCAR(text){
+    const lines=text.replace(/^\uFEFF/,&#x27;&#x27;).trimEnd().split(/\r?\n/),scale=tokens(lines[1]).map(number),rawCell=lines.slice(2,5).map(triple);
+    if(![1,3].includes(scale.length)||scale.some(v=&gt;!Number.isFinite(v)||v===0)||scale.length===3&amp;&amp;scale.some(v=&gt;v&lt;0))fail(&#x27;invalid&#x27;);
+    const rawDet=determinant(rawCell);if(!Number.isFinite(rawDet)||Math.abs(rawDet)&lt;1e-12)fail(&#x27;invalid&#x27;);
+    const factors=scale.length===3?scale:Array(3).fill(scale[0]&lt;0?Math.cbrt(-scale[0]/Math.abs(rawDet)):scale[0]);
+    const cell=rawCell.map(row=&gt;row.map((v,j)=&gt;v*factors[j]));const inv=inverse3(cell);if(!inv)fail(&#x27;invalid&#x27;);
+    const species=tokens(lines[5]),counts=tokens(lines[6]).map(Number);
+    if(!species.length||species.some(v=&gt;!elements.has(v))||species.length!==counts.length||counts.some(v=&gt;!Number.isSafeInteger(v)||v&lt;0))fail(&#x27;invalid&#x27;);
+    const count=counts.reduce((a,b)=&gt;a+b,0);if(count&lt;1||count&gt;MAX_ATOMS)fail(count&gt;MAX_ATOMS?&#x27;limit&#x27;:&#x27;invalid&#x27;);
+    let index=7,selective=false;if(/^s/i.test((lines[index]||&#x27;&#x27;).trim())){selective=true;index++;}
+    const mode=(lines[index]||&#x27;&#x27;).trim();if(!/^[dck]/i.test(mode))fail(&#x27;invalid&#x27;);const direct=/^d/i.test(mode);index++;
+    const rows=lines.slice(index,index+count);if(rows.length!==count)fail(&#x27;invalid&#x27;);
+    const positions=[],flags=[],comments=[];
+    for(const line of rows){const parts=tokens(line),xyz=parts.slice(0,3).map(number);if(xyz.length!==3||xyz.some(v=&gt;!Number.isFinite(v)))fail(&#x27;invalid&#x27;);if(selective&amp;&amp;(!parts.slice(3,6).every(v=&gt;/^(?:t|f)$/i.test(v))))fail(&#x27;invalid&#x27;);const physical=direct?xyz:xyz.map((v,j)=&gt;v*factors[j]);positions.push(direct?xyz:rowMul(physical,inv));flags.push(selective?parts.slice(3,6).map(v=&gt;/^t$/i.test(v)):null);const comment=line.match(/(?:!|#)\s*(.*)$/);comments.push(comment?comment[1]:&#x27;&#x27;);}
+    return {title:lines[0].trim()||&#x27;Edited structure&#x27;,cell,species,counts,positions,selective,flags,comments};
+  }
+  function serializeEditablePOSCAR(structure){
+    if(!structure||!Array.isArray(structure.positions)||structure.positions.length!==structure.counts.reduce((a,b)=&gt;a+b,0))fail(&#x27;invalid&#x27;);
+    const lines=[structure.title||&#x27;Edited structure&#x27;,&#x27;1.0&#x27;,...structure.cell.map(row=&gt;row.map(v=&gt;Number(v).toFixed(12)).join(&#x27; &#x27;)),structure.species.join(&#x27; &#x27;),structure.counts.join(&#x27; &#x27;),...(structure.selective?[&#x27;Selective dynamics&#x27;]:[]),&#x27;Direct&#x27;];
+    structure.positions.forEach((position,index)=&gt;{if(position.length!==3||position.some(v=&gt;!Number.isFinite(Number(v))))fail(&#x27;invalid&#x27;);const row=position.map(v=&gt;Number(v).toFixed(12));if(structure.selective){const flags=structure.flags?.[index];if(!Array.isArray(flags)||flags.length!==3)fail(&#x27;invalid&#x27;);row.push(...flags.map(v=&gt;v?&#x27;T&#x27;:&#x27;F&#x27;));}if(structure.comments?.[index])row.push(&#x27;! &#x27;+String(structure.comments[index]).replace(/[\r\n]/g,&#x27; &#x27;));lines.push(row.join(&#x27; &#x27;));});
+    return lines.join(&#x27;\n&#x27;)+&#x27;\n&#x27;;
   }
   const demo = [&#x27;Diamond cubic cell - ideal geometry, visualization only&#x27;, &#x27;3.567&#x27;, &#x27;1 0 0&#x27;, &#x27;0 1 0&#x27;, &#x27;0 0 1&#x27;, &#x27;C&#x27;, &#x27;8&#x27;, &#x27;Direct&#x27;, &#x27;0 0 0&#x27;, &#x27;0 .5 .5&#x27;, &#x27;.5 0 .5&#x27;, &#x27;.5 .5 0&#x27;, &#x27;.25 .25 .25&#x27;, &#x27;.25 .75 .75&#x27;, &#x27;.75 .25 .75&#x27;, &#x27;.75 .75 .25&#x27;].join(&#x27;\n&#x27;);
   const labels = {
@@ -2580,7 +2604,7 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
       &lt;div class=&quot;tabs structure-toolbar&quot; role=&quot;group&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-view=&quot;top&quot; data-sv-text=&quot;top&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-view=&quot;front&quot; data-sv-text=&quot;front&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-view=&quot;side&quot; data-sv-text=&quot;side&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-view=&quot;free&quot; data-sv-text=&quot;free&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;fit&quot; data-sv-text=&quot;fit&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;plus&quot; data-sv-text=&quot;plus&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;minus&quot; data-sv-text=&quot;minus&quot;&gt;&lt;/button&gt;&lt;/div&gt;
       &lt;div class=&quot;structure-stage&quot;&gt;&lt;div class=&quot;structure-canvas&quot; role=&quot;img&quot;&gt;&lt;/div&gt;&lt;div class=&quot;structure-empty&quot; data-sv-text=&quot;empty&quot;&gt;&lt;/div&gt;&lt;/div&gt;
       &lt;p class=&quot;small structure-status&quot; role=&quot;status&quot; aria-live=&quot;polite&quot;&gt;&lt;/p&gt;&lt;p class=&quot;small structure-error&quot; role=&quot;alert&quot; hidden&gt;&lt;/p&gt;
-      &lt;details class=&quot;panel structure-editor&quot;&gt;&lt;summary&gt;Edit periodic structure coordinates&lt;/summary&gt;&lt;p class=&quot;small&quot;&gt;Edit POSCAR text, then validate and reload the 3D preview. This checks file syntax and geometry fields; it does not validate chemistry or convergence.&lt;/p&gt;&lt;label&gt;POSCAR&lt;textarea data-sv-poscar rows=&quot;12&quot; spellcheck=&quot;false&quot;&gt;&lt;/textarea&gt;&lt;/label&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;apply-edits&quot;&gt;Validate and update preview&lt;/button&gt;&lt;/details&gt;
+      &lt;details class=&quot;panel structure-editor&quot;&gt;&lt;summary&gt;Edit periodic structure coordinates&lt;/summary&gt;&lt;p class=&quot;small&quot;&gt;Edit POSCAR text, then validate and reload the 3D preview. This checks file syntax and geometry fields; it does not validate chemistry or convergence.&lt;/p&gt;&lt;label&gt;POSCAR&lt;textarea data-sv-poscar rows=&quot;12&quot; spellcheck=&quot;false&quot;&gt;&lt;/textarea&gt;&lt;/label&gt;&lt;div class=&quot;row&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;apply-edits&quot;&gt;Validate and update preview&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;undo&quot;&gt;Undo&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;redo&quot;&gt;Redo&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;item&quot; data-sv-atom-editor hidden&gt;&lt;h3&gt;Selected atom editor&lt;/h3&gt;&lt;p class=&quot;small&quot;&gt;Click an atom in the 3D view, or enter its one-based POSCAR index. Coordinates are edited in Direct fractional units.&lt;/p&gt;&lt;div class=&quot;fields&quot;&gt;&lt;label&gt;Atom index&lt;input type=&quot;number&quot; min=&quot;1&quot; step=&quot;1&quot; data-sv-atom-index&gt;&lt;/label&gt;&lt;label&gt;Element&lt;input data-sv-atom-element readonly&gt;&lt;/label&gt;&lt;label&gt;Direct x&lt;input type=&quot;number&quot; step=&quot;any&quot; data-sv-atom-x&gt;&lt;/label&gt;&lt;label&gt;Direct y&lt;input type=&quot;number&quot; step=&quot;any&quot; data-sv-atom-y&gt;&lt;/label&gt;&lt;label&gt;Direct z&lt;input type=&quot;number&quot; step=&quot;any&quot; data-sv-atom-z&gt;&lt;/label&gt;&lt;/div&gt;&lt;div class=&quot;row&quot; data-sv-flags hidden&gt;&lt;label class=&quot;check&quot;&gt;&lt;input type=&quot;checkbox&quot; data-sv-flag-x&gt;Move x&lt;/label&gt;&lt;label class=&quot;check&quot;&gt;&lt;input type=&quot;checkbox&quot; data-sv-flag-y&gt;Move y&lt;/label&gt;&lt;label class=&quot;check&quot;&gt;&lt;input type=&quot;checkbox&quot; data-sv-flag-z&gt;Move z&lt;/label&gt;&lt;/div&gt;&lt;button type=&quot;button&quot; class=&quot;button primary&quot; data-sv-action=&quot;apply-atom&quot;&gt;Apply atom edit and update POSCAR + 3D view&lt;/button&gt;&lt;/div&gt;&lt;/details&gt;
       &lt;div class=&quot;row between&quot;&gt;&lt;div class=&quot;row&quot;&gt;&lt;label class=&quot;check&quot;&gt;&lt;input type=&quot;checkbox&quot; data-sv-cell checked&gt;&lt;span data-sv-text=&quot;cell&quot;&gt;&lt;/span&gt;&lt;/label&gt;&lt;label class=&quot;check&quot;&gt;&lt;input type=&quot;checkbox&quot; data-sv-bonds checked&gt;&lt;span data-sv-text=&quot;bonds&quot;&gt;&lt;/span&gt;&lt;/label&gt;&lt;/div&gt;&lt;div class=&quot;row&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;png&quot; data-sv-text=&quot;png&quot;&gt;&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;button&quot; data-sv-action=&quot;clear&quot; data-sv-text=&quot;clear&quot;&gt;&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;
       &lt;p class=&quot;small structure-note&quot; data-sv-text=&quot;hint&quot;&gt;&lt;/p&gt;&lt;p class=&quot;small&quot; data-sv-text=&quot;privacy&quot;&gt;&lt;/p&gt;`;
     const canvas = panel.querySelector(&#x27;.structure-canvas&#x27;);
@@ -2589,8 +2613,11 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
     const cell = panel.querySelector(&#x27;[data-sv-cell]&#x27;);
     const bonds = panel.querySelector(&#x27;[data-sv-bonds]&#x27;);
     const poscarEditor = panel.querySelector(&#x27;[data-sv-poscar]&#x27;);
-    let locale = &#x27;en&#x27;, viewer, model, record, angle = &#x27;top&#x27;, pending = false, request = 0, errorKey = &#x27;&#x27;;
+    const atomEditor=panel.querySelector(&#x27;[data-sv-atom-editor]&#x27;),atomIndex=panel.querySelector(&#x27;[data-sv-atom-index]&#x27;),atomElement=panel.querySelector(&#x27;[data-sv-atom-element]&#x27;),atomInputs=[&#x27;x&#x27;,&#x27;y&#x27;,&#x27;z&#x27;].map(axis=&gt;panel.querySelector(`[data-sv-atom-${axis}]`)),flagRow=panel.querySelector(&#x27;[data-sv-flags]&#x27;),flagInputs=[&#x27;x&#x27;,&#x27;y&#x27;,&#x27;z&#x27;].map(axis=&gt;panel.querySelector(`[data-sv-flag-${axis}]`));
+    let locale = &#x27;en&#x27;, viewer, model, record, editable=null, selectedAtom=null, undoStack=[],redoStack=[], angle = &#x27;top&#x27;, pending = false, request = 0, errorKey = &#x27;&#x27;;
     const t = key =&gt; labels[key][locale === &#x27;en&#x27; ? 1 : 0];
+    function remember(stack,text){stack.push(text);if(stack.length&gt;8)stack.shift();}
+    function selectAtom(index){if(!editable||!Number.isInteger(index)||index&lt;0||index&gt;=editable.positions.length)return false;selectedAtom=index;const group=editable.counts.findIndex((_,groupIndex)=&gt;index&lt;editable.counts.slice(0,groupIndex+1).reduce((a,b)=&gt;a+b,0));atomIndex.value=String(index+1);atomElement.value=editable.species[group]||&#x27;?&#x27;;editable.positions[index].forEach((value,axis)=&gt;atomInputs[axis].value=String(Number(value.toFixed(8))));flagRow.hidden=!editable.selective;if(editable.selective)editable.flags[index].forEach((value,axis)=&gt;flagInputs[axis].checked=value);atomEditor.hidden=false;panel.querySelector(&#x27;.structure-editor&#x27;).open=true;return true;}
     function update() {
       panel.querySelectorAll(&#x27;[data-sv-text]&#x27;).forEach(el =&gt; { el.textContent = t(el.dataset.svText); });
       canvas.setAttribute(&#x27;aria-label&#x27;, t(&#x27;title&#x27;) + &#x27; · &#x27; + t(angle));
@@ -2602,6 +2629,12 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
       bonds.disabled = pending || !model;
       panel.querySelector(&#x27;[data-sv-action=&quot;apply-edits&quot;]&#x27;).disabled = pending || !record || record.format !== &#x27;vasp&#x27;;
       panel.querySelector(&#x27;.structure-editor&#x27;).hidden = !record || record.format !== &#x27;vasp&#x27;;
+      panel.querySelector(&#x27;[data-sv-action=&quot;apply-atom&quot;]&#x27;).disabled=pending||!editable||selectedAtom===null;
+      panel.querySelector(&#x27;[data-sv-action=&quot;undo&quot;]&#x27;).disabled=pending||!undoStack.length;
+      panel.querySelector(&#x27;[data-sv-action=&quot;redo&quot;]&#x27;).disabled=pending||!redoStack.length;
+      atomIndex.disabled=pending||!editable;atomInputs.forEach(input=&gt;input.disabled=pending||!editable);flagInputs.forEach(input=&gt;input.disabled=pending||!editable||!editable.selective);
+      atomEditor.hidden=!editable;
+      if(atomIndex)atomIndex.max=String(editable?.positions.length||1);
       status.textContent = pending ? t(&#x27;loading&#x27;) : record ? `${record.name} · ${record.count} ${t(&#x27;loaded&#x27;)} · ${record.hasCell ? &#x27;Å&#x27; : t(&#x27;noCell&#x27;)}${record.demo ? &#x27; · &#x27; + t(&#x27;demo&#x27;) : &#x27;&#x27;}` : &#x27;&#x27;;
       error.hidden = !errorKey;
       error.textContent = errorKey ? t(errorKey) : &#x27;&#x27;;
@@ -2625,12 +2658,14 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
     function style() {
       if (!model) return;
       viewer.setStyle({}, {sphere: {scale: .28, colorscheme: &#x27;Jmol&#x27;}, ...(bonds.checked ? {stick: {radius: .1, colorscheme: &#x27;Jmol&#x27;}} : {})});
+      if(selectedAtom!==null)viewer.setStyle({index:selectedAtom},{sphere:{scale:.48,color:&#x27;#f97316&#x27;},...(bonds.checked?{stick:{radius:.14,color:&#x27;#f97316&#x27;}}:{})});
       viewer.removeUnitCell(model);
       if (cell.checked &amp;&amp; record.hasCell) viewer.addUnitCell(model, {box: {color: &#x27;#5b8496&#x27;}, alabel: &#x27;a&#x27;, blabel: &#x27;b&#x27;, clabel: &#x27;c&#x27;});
       viewer.render();
     }
-    async function load(name, read, isDemo = false) {
+    async function load(name, read, isDemo = false, preserveHistory = false) {
       const token = ++request;
+      if(!preserveHistory){undoStack=[];redoStack=[];}
       pending = true; errorKey = &#x27;&#x27;; update();
       let candidate;
       try {
@@ -2648,9 +2683,11 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
         const atoms = candidate.selectedAtoms({});
         if (!atoms.length || atoms.some(a =&gt; !elements.has(a.elem) || ![a.x, a.y, a.z].every(Number.isFinite))) fail(&#x27;invalid&#x27;);
         if (atoms.length &gt; MAX_ATOMS) fail(&#x27;limit&#x27;);
+        if(prepared.format===&#x27;vasp&#x27;)candidate.setClickable({},true,atom=&gt;{if(Number.isInteger(atom.index)){selectAtom(atom.index);style();update();}});
         if (model) { viewer.removeUnitCell(model); viewer.removeModel(model); }
         model = candidate; candidate = null;
         record = {name, count: atoms.length, hasCell: Boolean(model.getCrystData()), demo: isDemo, format: prepared.format, text: prepared.format === &#x27;vasp&#x27; ? text : null};
+        editable=prepared.format===&#x27;vasp&#x27;?parseEditablePOSCAR(text):null;selectedAtom=editable?.positions.length?0:null;if(selectedAtom!==null)selectAtom(selectedAtom);else atomEditor.hidden=true;
         if (poscarEditor) poscarEditor.value = record.text || &#x27;&#x27;;
         style(); orient(&#x27;top&#x27;);
         onLoad?.(record);
@@ -2667,6 +2704,7 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
         e.target.value = &#x27;&#x27;;
         if (file) load(file.name, () =&gt; { if (file.size &gt; MAX_BYTES) fail(&#x27;size&#x27;); return file.text(); });
       } else if (e.target === cell || e.target === bonds) style();
+      else if(e.target===atomIndex){const index=Number(atomIndex.value)-1;if(!selectAtom(index)){atomIndex.setCustomValidity(&#x27;Enter an atom index within the current POSCAR.&#x27;);atomIndex.reportValidity();}else{atomIndex.setCustomValidity(&#x27;&#x27;);style();update();}}
     });
     panel.addEventListener(&#x27;click&#x27;, e =&gt; {
       const b = e.target.closest(&#x27;button&#x27;);
@@ -2679,12 +2717,18 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
         case &#x27;minus&#x27;: viewer.zoom(1 / 1.2); viewer.render(); break;
         case &#x27;clear&#x27;:
           request++; viewer.removeUnitCell(model); viewer.removeAllModels(); viewer.render();
-          model = record = null; errorKey = &#x27;&#x27;; update(); onClear?.(); break;
+          model = record = null;editable=null;selectedAtom=null;undoStack=[];redoStack=[];errorKey = &#x27;&#x27;; update(); onClear?.(); break;
+        case &#x27;apply-atom&#x27;:
+          if(!editable||selectedAtom===null)break;
+          try{const position=atomInputs.map(input=&gt;Number(input.value));if(position.some(value=&gt;!Number.isFinite(value)))fail(&#x27;invalid&#x27;);remember(undoStack,record.text);redoStack=[];editable.positions[selectedAtom]=position;if(editable.selective)editable.flags[selectedAtom]=flagInputs.map(input=&gt;input.checked);const text=serializeEditablePOSCAR(editable);poscarEditor.value=text;load(record.name,()=&gt;Promise.resolve(text),record.demo,true);}catch(_){errorKey=&#x27;invalid&#x27;;update();}
+          break;
+        case &#x27;undo&#x27;:if(undoStack.length){remember(redoStack,record.text);const text=undoStack.pop();poscarEditor.value=text;load(record.name,()=&gt;Promise.resolve(text),record.demo,true);}break;
+        case &#x27;redo&#x27;:if(redoStack.length){remember(undoStack,record.text);const text=redoStack.pop();poscarEditor.value=text;load(record.name,()=&gt;Promise.resolve(text),record.demo,true);}break;
         case &#x27;apply-edits&#x27;:
           if (!record || record.format !== &#x27;vasp&#x27;) break;
           try { prepareFile(record.name, poscarEditor.value); }
           catch (_) { errorKey = &#x27;invalid&#x27;; update(); break; }
-          load(record.name, () =&gt; Promise.resolve(poscarEditor.value), record.demo);
+          remember(undoStack,record.text);redoStack=[];load(record.name, () =&gt; Promise.resolve(poscarEditor.value), record.demo,true);
           break;
         case &#x27;png&#x27;:
           try { const a = document.createElement(&#x27;a&#x27;); viewer.render(); a.href = viewer.pngURI(); a.download = record.name.replace(/\.[^.]+$/, &#x27;&#x27;) + &#x27;-&#x27; + angle + &#x27;.png&#x27;; a.click(); }
@@ -2699,7 +2743,7 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
       mount(host, nextLocale) { locale = &#x27;en&#x27;; host.appendChild(panel); update(); if (viewer) { viewer.resize(); viewer.render(); } }
     };
   }
-  const api = {create, prepareFile, normalizePOSCAR, demo};
+  const api = {create, prepareFile, normalizePOSCAR, parseEditablePOSCAR, serializeEditablePOSCAR, demo};
   if (typeof module !== &#x27;undefined&#x27; &amp;&amp; module.exports) module.exports = api;
   else scope.SurfaceStructureViewer = api;
 })(globalThis);

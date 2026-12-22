@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {prepareFile, normalizePOSCAR, demo} = require('../src/structure-viewer.js');
+const {create, prepareFile, normalizePOSCAR, parseEditablePOSCAR, serializeEditablePOSCAR, demo} = require('../src/structure-viewer.js');
 
 function poscar(scale = '1', mode = 'Direct', position = '.25 .5 .75') {
   return ['Test', scale, '2 0 0', '0 3 0', '0 0 4', 'C', '1', mode, position].join('\n');
@@ -24,6 +24,24 @@ test('three scale factors apply by Cartesian component, including a skew cell', 
   const out = lines(normalizePOSCAR(poscar('2 3 4', 'Cartesian').replace('2 0 0', '2 1 0')));
   assert.deepEqual(out.slice(2, 5), ['4 3 0', '0 9 0', '0 0 16']);
   assert.equal(out[8], '0.5 1.5 3');
+});
+test('editable POSCAR conversion preserves Cartesian geometry and selective flags through round trip',()=>{
+  const input=['Edit test','2','2 0 0','0 3 0','0 0 4','C H','1 1','Selective dynamics','Cartesian','2 3 4 T F T','0 0 0 F F F'].join('\n');
+  const parsed=parseEditablePOSCAR(input);assert.deepEqual(parsed.positions[0],[1,1,1]);assert.deepEqual(parsed.flags,[[true,false,true],[false,false,false]]);parsed.positions[0]=[.25,.5,.75];const serialized=serializeEditablePOSCAR(parsed),roundtrip=parseEditablePOSCAR(serialized);assert.deepEqual(roundtrip.positions[0],[.25,.5,.75]);assert.deepEqual(roundtrip.flags,parsed.flags);assert.deepEqual(roundtrip.cell,[[4,0,0],[0,6,0],[0,0,8]]);
+});
+test('editable POSCAR parser interprets negative target-volume scaling and rejects malformed fixed flags',()=>{
+  const input=['Target volume','-192','2 0 0','0 3 0','0 0 4','C','1','Direct','0 0 0'].join('\n');assert.deepEqual(parseEditablePOSCAR(input).cell,[[4,0,0],[0,6,0],[0,0,8]]);assert.throws(()=>parseEditablePOSCAR(input.replace('Direct\n0 0 0','Selective dynamics\nDirect\n0 0 0 T F X')),/invalid/);
+});
+test('3D atom picking edits POSCAR and updates the model; undo restores the previous coordinates',async()=>{
+  const nodes=new Map(),handlers={};const node=()=>({value:'',hidden:false,disabled:false,checked:true,style:{},setAttribute(){},setCustomValidity(){},reportValidity(){}});
+  for(const key of ['.structure-canvas','.structure-status','.structure-error','.structure-empty','.structure-editor','[data-sv-cell]','[data-sv-bonds]','[data-sv-poscar]','[data-sv-atom-editor]','[data-sv-atom-index]','[data-sv-atom-element]','[data-sv-atom-x]','[data-sv-atom-y]','[data-sv-atom-z]','[data-sv-flags]','[data-sv-flag-x]','[data-sv-flag-y]','[data-sv-flag-z]','[data-sv-action="apply-edits"]','[data-sv-action="apply-atom"]','[data-sv-action="undo"]','[data-sv-action="redo"]'])nodes.set(key,node());
+  const panel={dataset:{},set innerHTML(_){},querySelector:key=>nodes.get(key)||node(),querySelectorAll:()=>[],addEventListener:(type,handler)=>handlers[type]=handler};
+  const atom={elem:'C',x:.5,y:1.5,z:3,index:0};let picked=null,activeModel;
+  const viewer={addModel(){activeModel={selectedAtoms:()=>[atom],getCrystData:()=>({}),setClickable:(_selection,_enabled,callback)=>picked=callback};return activeModel;},removeModel(){},removeUnitCell(){},removeAllModels(){},setStyle(){},addUnitCell(){},render(){},setConfig(){},setProjection(){},getView:()=>Array(8).fill(0),setView(){},rotate(){},zoomTo(){},zoom(){},resize(){},pngURI(){return '';}};
+  const oldMol=global.$3Dmol,oldResize=global.ResizeObserver,oldDocument=global.document;global.$3Dmol={createViewer:()=>viewer};global.ResizeObserver=class{observe(){}};global.document={createElement:()=>panel};
+  try{
+    const api=create(),text=poscar('1','Direct','.25 .5 .75');await api.loadFile('POSCAR',text);assert.equal(typeof picked,'function');picked(atom);assert.equal(nodes.get('[data-sv-atom-index]').value,'1');nodes.get('[data-sv-atom-x]').value='.125';handlers.click({target:{closest:()=>({dataset:{svAction:'apply-atom'},disabled:false})}});await new Promise(resolve=>setImmediate(resolve));assert.match(nodes.get('[data-sv-poscar]').value,/0\.125000000000 0\.500000000000 0\.750000000000/);handlers.click({target:{closest:()=>({dataset:{svAction:'undo'},disabled:false})}});await new Promise(resolve=>setImmediate(resolve));assert.match(nodes.get('[data-sv-poscar]').value,/\.25 \.5 \.75/);handlers.click({target:{closest:()=>({dataset:{svAction:'redo'},disabled:false})}});await new Promise(resolve=>setImmediate(resolve));assert.match(nodes.get('[data-sv-poscar]').value,/0\.125000000000 0\.500000000000 0\.750000000000/);
+  }finally{if(oldMol===undefined)delete global.$3Dmol;else global.$3Dmol=oldMol;if(oldResize===undefined)delete global.ResizeObserver;else global.ResizeObserver=oldResize;if(oldDocument===undefined)delete global.document;else global.document=oldDocument;}
 });
 test('lowercase selective dynamics and K Cartesian notation are recognized', () => {
   const out = lines(normalizePOSCAR(poscar('2', 'selective dynamics\nk', '.25 .5 .75 T F T')));
