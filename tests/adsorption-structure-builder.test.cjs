@@ -20,6 +20,7 @@ test('requires explicit carbon and bonded passivating hydrogen indices and valid
  assert.throws(()=>builder.build(poscar.replace('0.5545','0.60'),{surfaceCarbonIndex:1,passivatingHydrogenIndex:2}),/actual bonded pair/);
  assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,cc_A:3}),/Review C–C/);
  assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{charge:1}}),/Non-neutral cells need a POTCAR-specific NELECT/);
+ assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{spin:1}}),/open-shell.*ISPIN = 2/);
  const hse=builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{xc:'HSE06'}});assert.match(hse.inputs.incar,/LHFCALC = \.TRUE\./);assert.match(hse.inputs.incar,/HFSCREEN = 0.2/);
 });
 test('adsorption role folders are directly accepted by the output importer using synthetic markers',()=>{
