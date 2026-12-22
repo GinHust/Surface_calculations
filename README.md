@@ -4,6 +4,8 @@ The paper workspace now coordinates four server-side agents for evidence extract
 
 An English-language interface mockup for a small diamond-growth research group: literature data → problem definition → DFT input drafts → simulated cluster jobs → results → kinetics / COMSOL transfer.
 
+The periodic structure editor supports POSCAR-synchronized atom edits and minimum-image distance, bond-angle, and signed dihedral measurements. The periodic measurements use a reduced lattice basis and a bounded exhaustive search, including skew cells.
+
 [한국어 안내](docs/SHARING.ko.md) · [Research survey and module notes](docs/research-and-modules.ko.md)
 
 ## Preview locally
