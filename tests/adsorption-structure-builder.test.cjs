@@ -1,5 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 const neb=require('../src/neb-path-builder.js');
 const builder=require('../src/adsorption-structure-builder.js');
 const resultParser=require('../src/vasp-result-parser.js');
@@ -22,6 +23,10 @@ test('requires explicit carbon and bonded passivating hydrogen indices and valid
  assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{charge:1}}),/Non-neutral cells need a POTCAR-specific NELECT/);
  assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{spin:1}}),/open-shell.*ISPIN = 2/);
  const hse=builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{xc:'HSE06'}});assert.match(hse.inputs.incar,/LHFCALC = \.TRUE\./);assert.match(hse.inputs.incar,/HFSCREEN = 0.2/);
+});
+test('app keeps the CH3 matched-reference spin protocol independent of the global spin selection',()=>{
+ const app=fs.readFileSync(require.resolve('../src/app.html'),'utf8');
+ assert.match(app,/adsorptionStructureBuilder\.setProtocol\(\{[^}]*spin:'2'/);
 });
 test('adsorption role folders are directly accepted by the output importer using synthetic markers',()=>{
  const integrationPOSCAR='Import handoff test\n1\n10 0 0\n0 10 0\n0 0 20\nC H\n1 2\nDirect\n0.5 0.5 0.5\n0.5 0.5 0.5545\n0.8 0.8 0.5\n',drafts=builder.build(integrationPOSCAR,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2}),energies={clean:-20,combined:-22,adsorbate:-1.5};
