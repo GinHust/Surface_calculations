@@ -4314,6 +4314,7 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
     return null;
   }
   function imageIndex(file,kind){const expression=kind===&#x27;OUTCAR&#x27;?&#x27;OUTCAR&#x27;:&#x27;POSCAR&#x27;,match=new RegExp(&#x27;(?:^|[\\/])((?:\\d{2,}))[\\/]&#x27;+expression+&#x27;$&#x27;,&#x27;i&#x27;).exec(file);return match?Number(match[1]):null;}
+  function imageRoot(file){const normalized=file.replace(/\\/g,&#x27;/&#x27;),match=/^(.*?)(?:^|\/)(\d{2,})\/(?:OUTCAR|POSCAR)$/i.exec(normalized);return match?match[1]:null;}
   function effectiveKpoints(records,imageFile){
     const parts=imageFile.replace(/\\/g,&#x27;/&#x27;).split(&#x27;/&#x27;),directories=parts.slice(0,-1);for(let length=directories.length;length&gt;=0;length--){const prefix=directories.slice(0,length).join(&#x27;/&#x27;),expected=new Set([`${prefix?prefix+&#x27;/&#x27;:&#x27;&#x27;}kpoints`,`${prefix?prefix+&#x27;/&#x27;:&#x27;&#x27;}kpoints.draft`]),matches=records.filter(record=&gt;record.kind===&#x27;KPOINTS&#x27;&amp;&amp;expected.has(record.file.replace(/\\/g,&#x27;/&#x27;).toLowerCase()));if(matches.length)return matches.length===1?matches[0].kpoints:{error:&#x27;More than one KPOINTS file is present at the nearest shared or image-specific directory.&#x27;,files:matches.map(x=&gt;x.file)};}return null;
   }
@@ -4357,17 +4358,19 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
       const kind=/(?:^|[\\/])vasprun\.xml$/i.test(file.name)?&#x27;vasprun.xml&#x27;:/outcar/i.test(file.name)?&#x27;OUTCAR&#x27;:/oszicar/i.test(file.name)?&#x27;OSZICAR&#x27;:/kpoints(?:\.draft)?(?:\.|$)/i.test(lower)?&#x27;KPOINTS&#x27;:/poscar(?:\.draft)?(?:\.|$)/i.test(lower)?&#x27;POSCAR&#x27;:&#x27;unknown&#x27;;records.push({file:file.name,kind,energyCount:energies.length,energies,structure,method:kind===&#x27;OUTCAR&#x27;?parseMethod(lines,file.name):null,kpoints:kind===&#x27;KPOINTS&#x27;?parseKpoints(lines,file.name):null,relaxationConverged:converged&gt;=0?{value:true,file:file.name,line:converged+1,marker:&#x27;reached required accuracy&#x27;}:null,electronicConverged:electronicConverged&gt;=0?{value:true,file:file.name,line:electronicConverged+1,marker:&#x27;aborting loop because EDIFF is reached&#x27;}:null,maxForce,forceSteps,electronicIterationLines:iterations,vibrationalAnalysis});
     }
     const all=records.flatMap(x=&gt;x.energies),lastEnergy=all.at(-1)||null,relaxation=records.find(x=&gt;x.kind===&#x27;OUTCAR&#x27;)?.relaxationConverged||null,maxForce=records.find(x=&gt;x.kind===&#x27;OUTCAR&#x27;)?.maxForce||null;
-    const imageRecords=records.filter(x=&gt;x.kind===&#x27;OUTCAR&#x27;).map(x=&gt;{const index=imageIndex(x.file,&#x27;OUTCAR&#x27;);return index!==null&amp;&amp;x.energies.length?{index,energy:x.energies.at(-1),converged:Boolean(x.relaxationConverged),out:x}:null;}).filter(Boolean).sort((a,b)=&gt;a.index-b.index);
+    const imageRecords=records.filter(x=&gt;x.kind===&#x27;OUTCAR&#x27;).map(x=&gt;{const index=imageIndex(x.file,&#x27;OUTCAR&#x27;);return index!==null?{index,root:imageRoot(x.file),energy:x.energies.at(-1)||null,converged:Boolean(x.relaxationConverged),out:x}:null;}).filter(Boolean).sort((a,b)=&gt;a.root.localeCompare(b.root)||a.index-b.index);
     let pathAnalysis=null,pathAnalysisIssue=null;
     if(imageRecords.length&gt;=2){
-      const indexes=imageRecords.map(x=&gt;x.index),unique=new Set(indexes).size===indexes.length,contiguous=unique&amp;&amp;indexes[0]===0&amp;&amp;indexes.every((value,i)=&gt;value===i);
-      if(!contiguous)pathAnalysisIssue=&#x27;Path barrier withheld: image folders must be unique and contiguous from 00.&#x27;;
+      const roots=new Set(imageRecords.map(image=&gt;image.root)),indexes=imageRecords.map(x=&gt;x.index),unique=new Set(indexes).size===indexes.length,contiguous=unique&amp;&amp;indexes[0]===0&amp;&amp;indexes.every((value,i)=&gt;value===i);
+      if(roots.size!==1)pathAnalysisIssue=&#x27;Path barrier withheld: numbered image OUTCAR files must come from one NEB directory; multiple path roots were selected.&#x27;;
+      else if(!contiguous)pathAnalysisIssue=&#x27;Path barrier withheld: image folders must be unique and contiguous from 00.&#x27;;
       else {
         const structures=records.filter(x=&gt;x.kind===&#x27;POSCAR&#x27;&amp;&amp;imageIndex(x.file,&#x27;POSCAR&#x27;)!==null),structuresByImage=new Map();
         for(const structure of structures){const index=imageIndex(structure.file,&#x27;POSCAR&#x27;);if(structuresByImage.has(index)){pathAnalysisIssue=`Path barrier withheld: duplicate POSCAR files are assigned to image ${String(index).padStart(2,&#x27;0&#x27;)}.`;break;}structuresByImage.set(index,structure);}
         if(!pathAnalysisIssue&amp;&amp;(structures.length!==imageRecords.length||imageRecords.some(image=&gt;!structuresByImage.has(image.index))))pathAnalysisIssue=&#x27;Path barrier withheld: provide exactly one matching POSCAR for every image OUTCAR.&#x27;;
         if(!pathAnalysisIssue){const sig=imageRecords.map(image=&gt;structuresByImage.get(image.index)?.structure);
           if(sig.some(x=&gt;!x)||sig.some(x=&gt;JSON.stringify(x.species)!==JSON.stringify(sig[0].species)||JSON.stringify(x.counts)!==JSON.stringify(sig[0].counts)||x.cell.some((row,i)=&gt;row.some((v,j)=&gt;Math.abs(v-sig[0].cell[i][j])&gt;1e-4))))pathAnalysisIssue=&#x27;Path barrier withheld: image POSCAR species order, counts or cells differ.&#x27;;
+          else if(imageRecords.some(x=&gt;!x.energy))pathAnalysisIssue=&#x27;Path barrier withheld: every image OUTCAR must contain a final explicit TOTEN marker.&#x27;;
           else if(imageRecords.some(x=&gt;!x.converged))pathAnalysisIssue=&#x27;Path barrier withheld: every image OUTCAR must report the required-accuracy convergence marker.&#x27;;
           else pathAnalysisIssue=pathMethodIssue(imageRecords,structuresByImage,records);
         }

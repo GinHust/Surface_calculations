@@ -56,6 +56,7 @@
     return null;
   }
   function imageIndex(file,kind){const expression=kind==='OUTCAR'?'OUTCAR':'POSCAR',match=new RegExp('(?:^|[\\/])((?:\\d{2,}))[\\/]'+expression+'$','i').exec(file);return match?Number(match[1]):null;}
+  function imageRoot(file){const normalized=file.replace(/\\/g,'/'),match=/^(.*?)(?:^|\/)(\d{2,})\/(?:OUTCAR|POSCAR)$/i.exec(normalized);return match?match[1]:null;}
   function effectiveKpoints(records,imageFile){
     const parts=imageFile.replace(/\\/g,'/').split('/'),directories=parts.slice(0,-1);for(let length=directories.length;length>=0;length--){const prefix=directories.slice(0,length).join('/'),expected=new Set([`${prefix?prefix+'/':''}kpoints`,`${prefix?prefix+'/':''}kpoints.draft`]),matches=records.filter(record=>record.kind==='KPOINTS'&&expected.has(record.file.replace(/\\/g,'/').toLowerCase()));if(matches.length)return matches.length===1?matches[0].kpoints:{error:'More than one KPOINTS file is present at the nearest shared or image-specific directory.',files:matches.map(x=>x.file)};}return null;
   }
@@ -99,17 +100,19 @@
       const kind=/(?:^|[\\/])vasprun\.xml$/i.test(file.name)?'vasprun.xml':/outcar/i.test(file.name)?'OUTCAR':/oszicar/i.test(file.name)?'OSZICAR':/kpoints(?:\.draft)?(?:\.|$)/i.test(lower)?'KPOINTS':/poscar(?:\.draft)?(?:\.|$)/i.test(lower)?'POSCAR':'unknown';records.push({file:file.name,kind,energyCount:energies.length,energies,structure,method:kind==='OUTCAR'?parseMethod(lines,file.name):null,kpoints:kind==='KPOINTS'?parseKpoints(lines,file.name):null,relaxationConverged:converged>=0?{value:true,file:file.name,line:converged+1,marker:'reached required accuracy'}:null,electronicConverged:electronicConverged>=0?{value:true,file:file.name,line:electronicConverged+1,marker:'aborting loop because EDIFF is reached'}:null,maxForce,forceSteps,electronicIterationLines:iterations,vibrationalAnalysis});
     }
     const all=records.flatMap(x=>x.energies),lastEnergy=all.at(-1)||null,relaxation=records.find(x=>x.kind==='OUTCAR')?.relaxationConverged||null,maxForce=records.find(x=>x.kind==='OUTCAR')?.maxForce||null;
-    const imageRecords=records.filter(x=>x.kind==='OUTCAR').map(x=>{const index=imageIndex(x.file,'OUTCAR');return index!==null&&x.energies.length?{index,energy:x.energies.at(-1),converged:Boolean(x.relaxationConverged),out:x}:null;}).filter(Boolean).sort((a,b)=>a.index-b.index);
+    const imageRecords=records.filter(x=>x.kind==='OUTCAR').map(x=>{const index=imageIndex(x.file,'OUTCAR');return index!==null?{index,root:imageRoot(x.file),energy:x.energies.at(-1)||null,converged:Boolean(x.relaxationConverged),out:x}:null;}).filter(Boolean).sort((a,b)=>a.root.localeCompare(b.root)||a.index-b.index);
     let pathAnalysis=null,pathAnalysisIssue=null;
     if(imageRecords.length>=2){
-      const indexes=imageRecords.map(x=>x.index),unique=new Set(indexes).size===indexes.length,contiguous=unique&&indexes[0]===0&&indexes.every((value,i)=>value===i);
-      if(!contiguous)pathAnalysisIssue='Path barrier withheld: image folders must be unique and contiguous from 00.';
+      const roots=new Set(imageRecords.map(image=>image.root)),indexes=imageRecords.map(x=>x.index),unique=new Set(indexes).size===indexes.length,contiguous=unique&&indexes[0]===0&&indexes.every((value,i)=>value===i);
+      if(roots.size!==1)pathAnalysisIssue='Path barrier withheld: numbered image OUTCAR files must come from one NEB directory; multiple path roots were selected.';
+      else if(!contiguous)pathAnalysisIssue='Path barrier withheld: image folders must be unique and contiguous from 00.';
       else {
         const structures=records.filter(x=>x.kind==='POSCAR'&&imageIndex(x.file,'POSCAR')!==null),structuresByImage=new Map();
         for(const structure of structures){const index=imageIndex(structure.file,'POSCAR');if(structuresByImage.has(index)){pathAnalysisIssue=`Path barrier withheld: duplicate POSCAR files are assigned to image ${String(index).padStart(2,'0')}.`;break;}structuresByImage.set(index,structure);}
         if(!pathAnalysisIssue&&(structures.length!==imageRecords.length||imageRecords.some(image=>!structuresByImage.has(image.index))))pathAnalysisIssue='Path barrier withheld: provide exactly one matching POSCAR for every image OUTCAR.';
         if(!pathAnalysisIssue){const sig=imageRecords.map(image=>structuresByImage.get(image.index)?.structure);
           if(sig.some(x=>!x)||sig.some(x=>JSON.stringify(x.species)!==JSON.stringify(sig[0].species)||JSON.stringify(x.counts)!==JSON.stringify(sig[0].counts)||x.cell.some((row,i)=>row.some((v,j)=>Math.abs(v-sig[0].cell[i][j])>1e-4))))pathAnalysisIssue='Path barrier withheld: image POSCAR species order, counts or cells differ.';
+          else if(imageRecords.some(x=>!x.energy))pathAnalysisIssue='Path barrier withheld: every image OUTCAR must contain a final explicit TOTEN marker.';
           else if(imageRecords.some(x=>!x.converged))pathAnalysisIssue='Path barrier withheld: every image OUTCAR must report the required-accuracy convergence marker.';
           else pathAnalysisIssue=pathMethodIssue(imageRecords,structuresByImage,records);
         }
