@@ -5,6 +5,12 @@ const reading=require('../src/paper-reading.js');
 const planner=require('../src/research-planner.js');
 const viewer=require('../src/structure-viewer.js');
 const seed=require('../data/literature-seed.json').sources;
+const fs=require('node:fs');
+test('static demo does not preconfigure an external paper-analysis host',()=>{
+  const app=fs.readFileSync(require.resolve('../src/app.html'),'utf8');
+  assert.match(app,/const analysisEndpoint='';/);
+  assert.doesNotMatch(app,/const analysisEndpoint='https:\/\//);
+});
 const input=()=>({goal:'Test the effect of nitrogen on surface migration',answers:{q1:'Matched control and treatment; compare barriers.'},papers:[reading.paper({id:'https://openalex.org/W123',title:'A test paper',doi:'https://doi.org/10.1000/example',abstract:'Nitrogen modifies the surface reaction pathway. The transition states require further investigation.'})]});
 function analysis(data=input()){
   const ref={segmentId:data.papers[0].id+'-A',quote:'Nitrogen modifies the surface reaction pathway.'};
