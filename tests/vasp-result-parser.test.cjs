@@ -24,9 +24,9 @@ test('withholds the ZPE estimate whenever an explicit imaginary OUTCAR mode is p
   const r=parse([{name:'OUTCAR',text}]);assert.equal(r.vibrationalAnalysis.imaginaryModeCount,1);assert.equal(r.vibrationalAnalysis.zpe,null);assert.equal(r.vibrationalAnalysis.modes[0].type,'imaginary');
 });
 test('computes a labeled image-path electronic barrier without claiming a verified transition state',()=>{
-  const poscar=['image','1','4 0 0','0 4 0','0 0 15','C H','1 1','Direct','0 0 0','0.5 0.5 0.5'].join('\n'),outcar=e=>'free energy TOTEN = '+e+' eV\nreached required accuracy - stopping structural energy minimisation';
-  const r=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar},{name:'02/POSCAR',text:poscar}]);
-  assert.equal(r.pathAnalysis.forwardBarrier_eV,.8);assert.equal(r.pathAnalysis.reverseBarrier_eV,.5);assert.equal(r.pathAnalysis.reactionEnergy_eV,.3);assert.equal(r.pathAnalysis.images.length,3);assert.match(r.pathAnalysis.tsStatus,/candidate-maximum-only/);const host={innerHTML:'',addEventListener(){}};create({initial:r}).mount(host);assert.match(host.innerHTML,/NEB electronic energy profile relative to image 00/);assert.match(host.innerHTML,/eV relative to image 00/);
+  const poscar=['image','1','4 0 0','0 4 0','0 0 15','C H','1 1','Direct','0 0 0','0.5 0.5 0.5'].join('\n'),outcar=e=>'ENCUT = 500 eV\nPREC = Accurate\nGGA = PE\nISPIN = 2\nISMEAR = 0\nSIGMA = 0.05\nEDIFF = 1E-6\nTITEL = PAW_PBE C 08Apr2002\nTITEL = PAW_PBE H 15Jun2001\nfree energy TOTEN = '+e+' eV\nreached required accuracy - stopping structural energy minimisation',kpoints=['shared mesh','0','Gamma','1 1 1','0 0 0'].join('\n');
+  const r=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar},{name:'02/POSCAR',text:poscar},{name:'KPOINTS',text:kpoints}]);
+  assert.equal(r.pathAnalysis.forwardBarrier_eV,.8);assert.equal(r.pathAnalysis.reverseBarrier_eV,.5);assert.equal(r.pathAnalysis.reactionEnergy_eV,.3);assert.equal(r.pathAnalysis.images.length,3);assert.equal(r.pathAnalysis.method.sharedOutcarTags.ENCUT,500);assert.equal(r.pathAnalysis.method.kpoints.file,'KPOINTS');assert.match(r.pathAnalysis.tsStatus,/candidate-maximum-only/);const host={innerHTML:'',addEventListener(){}};create({initial:r}).mount(host);assert.match(host.innerHTML,/NEB electronic energy profile relative to image 00/);assert.match(host.innerHTML,/eV relative to image 00/);assert.match(host.innerHTML,/Shared OUTCAR tags:/);assert.match(host.innerHTML,/Effective KPOINTS: gamma 1 × 1 × 1/);
 });
 test('withholds barrier estimates when image convergence markers or POSCARs are incomplete',()=>{
   const outcar=e=>'free energy TOTEN = '+e+' eV',r=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)}]);
@@ -41,6 +41,14 @@ test('withholds path summary if uploaded image POSCAR cells or species ordering 
   const poscar=(species)=>['image','1','4 0 0','0 4 0','0 0 15',species,'1 1','Direct','0 0 0','0.5 0.5 0.5'].join('\n');
   const files=[{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'01/OUTCAR',text:'free energy TOTEN = -0.5 eV'},{name:'00/POSCAR',text:poscar('C N')},{name:'01/POSCAR',text:poscar('N C')}];
   const r=parse(files);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/species order/);
+});
+test('withholds NEB barriers when image methods, PAW titles or effective KPOINTS differ',()=>{
+  const poscar=['image','1','4 0 0','0 4 0','0 0 15','C H','1 1','Direct','0 0 0','0.5 0.5 0.5'].join('\n'),out=(energy,encut=500,c='PAW_PBE C 08Apr2002')=>`ENCUT = ${encut} eV\nPREC = Accurate\nGGA = PE\nISPIN = 2\nISMEAR = 0\nSIGMA = 0.05\nEDIFF = 1E-6\nTITEL = ${c}\nTITEL = PAW_PBE H 15Jun2001\nfree energy TOTEN = ${energy} eV\nreached required accuracy - stopping structural energy minimisation`,kp=mesh=>['mesh','0','Gamma',mesh,'0 0 0'].join('\n');
+  const files=[{name:'00/OUTCAR',text:out(-10)},{name:'01/OUTCAR',text:out(-9)},{name:'02/OUTCAR',text:out(-9.5)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar},{name:'02/POSCAR',text:poscar},{name:'KPOINTS',text:kp('1 1 1')}];
+  files[1].text=out(-9,600);assert.equal(parse(files).pathAnalysis,null);assert.match(parse(files).pathAnalysisIssue,/ENCUT differs/);
+  files[1].text=out(-9,500,'PAW_PBE C 06Sep2000');assert.equal(parse(files).pathAnalysis,null);assert.match(parse(files).pathAnalysisIssue,/POTCAR TITEL identities differ/);
+  files[1].text=out(-9);files.push({name:'01/KPOINTS',text:kp('2 1 1')});assert.equal(parse(files).pathAnalysis,null);assert.match(parse(files).pathAnalysisIssue,/effective KPOINTS/);
+  files.pop();files.push({name:'01/POSCAR',text:poscar});assert.equal(parse(files).pathAnalysis,null);assert.match(parse(files).pathAnalysisIssue,/duplicate POSCAR/);
 });
 test('rejects unsupported files and oversized uploads',()=>{assert.throws(()=>parse([{name:'INCAR',text:'ENCUT=500'}]),/vasprun\.xml files are supported/);assert.throws(()=>parse([{name:'OUTCAR',text:'x'.repeat(25*1024*1024+1)}]),/25 MB/);});
 test('extracts the final vasprun.xml electronic free energy with file and line provenance',()=>{
