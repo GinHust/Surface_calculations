@@ -12,6 +12,14 @@ test('distinguishes electronic EDIFF convergence from ionic relaxation convergen
 test('extracts maximum force from the final OUTCAR force block',()=>{
   const text='TOTAL-FORCE (eV/Angst)\n ----\n 0 0 0 0.3 0.4 0\n 1 1 1 0 0 0.2\n ----';const r=parse([{name:'OUTCAR',text}]);assert.equal(r.maxForce.value,.5);assert.equal(r.maxForce.line,3);
 });
+test('extracts explicit real vibrational modes and labels the one-half mode-energy sum for review',()=>{
+  const text=['Eigenvectors and eigenvalues of the dynamical matrix','----------------------------------------------------',' 1 f  =   14.329944 THz    90.037693 2PiTHz   477.995462 cm-1    59.263905 meV',' 2 f  =   20.000000 THz   125.663706 2PiTHz   666.666667 cm-1    82.710000 meV'].join('\n');
+  const r=parse([{name:'OUTCAR',text}]);assert.equal(r.vibrationalAnalysis.modes.length,2);assert.equal(r.vibrationalAnalysis.modes[0].frequency_cm1,477.995462);assert.equal(r.vibrationalAnalysis.zpe,0.07098695);assert.equal(r.vibrationalAnalysis.zpeStatus,'reported-real-mode-sum-needs-scope-review');assert.equal(r.files[0].vibrationalAnalysis.modes[1].line,4);
+});
+test('withholds the ZPE estimate whenever an explicit imaginary OUTCAR mode is present',()=>{
+  const text=['Eigenvectors and eigenvalues of the dynamical matrix',' 1 f/i=   7.234000 THz   45.448000 2PiTHz   241.310000 cm-1    29.920000 meV',' 2 f  =  20.000000 THz  125.663706 2PiTHz   666.666667 cm-1    82.710000 meV'].join('\n');
+  const r=parse([{name:'OUTCAR',text}]);assert.equal(r.vibrationalAnalysis.imaginaryModeCount,1);assert.equal(r.vibrationalAnalysis.zpe,null);assert.equal(r.vibrationalAnalysis.modes[0].type,'imaginary');
+});
 test('computes a labeled image-path electronic barrier without claiming a verified transition state',()=>{
   const poscar=['image','1','4 0 0','0 4 0','0 0 15','C H','1 1','Direct','0 0 0','0.5 0.5 0.5'].join('\n'),outcar=e=>'free energy TOTEN = '+e+' eV\nreached required accuracy - stopping structural energy minimisation';
   const r=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar},{name:'02/POSCAR',text:poscar}]);
