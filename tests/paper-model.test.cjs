@@ -50,6 +50,7 @@ test('paper-to-planner export focuses on two models and a downloadable VASP draf
   assert(paths.includes('L01-two-model-comparison/03-pathway-drafts/CN_5_to_6/INCAR.draft'));
   const workflow=JSON.parse(bundle.find(([path])=>path.endsWith('/workflow.json'))[1]);
   assert.equal(model.validateWorkflow(workflow),true);
+  assert.equal(workflow.source.id,'L01');assert(workflow.source.url.startsWith('https://'));assert.equal(workflow.jobs[0].sourceLocator,'Main text §1 Method; Supplement §1.2; Table 1');
   assert.equal(workflow.status,'draft-not-run');assert.equal(workflow.calculationHasRun,false);assert.equal(workflow.jobs.length,8);
   const byId=Object.fromEntries(workflow.jobs.map(job=>[job.id,job]));
   assert.deepEqual(byId['prepare-cc-4-to-6'].dependsOn,['relax-cc-surface']);
@@ -69,7 +70,9 @@ test('L01 workflow validator rejects runnable claims, unsafe or duplicate jobs, 
   const valid=JSON.parse(model.calculationBundle(model.generatePair(),profile).find(([path])=>path.endsWith('/workflow.json'))[1]);
   const invalid=mutate=>{const value=JSON.parse(JSON.stringify(valid));mutate(value);assert.throws(()=>model.validateWorkflow(value));};
   invalid(value=>{value.calculationHasRun=true;});
+  invalid(value=>{value.source.url='javascript:alert(1)';});
   invalid(value=>{value.jobs[0].status='ready';});
+  invalid(value=>{value.jobs[0].sourceLocator='';});
   invalid(value=>{value.jobs[0].id='../escape';});
   invalid(value=>{value.jobs[1].id=value.jobs[0].id;});
   invalid(value=>{value.jobs[0].dependsOn=['neb-cn-4-to-5'];});
