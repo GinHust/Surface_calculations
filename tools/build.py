@@ -90,6 +90,10 @@ input_package_marker = '__INPUT_DRAFT_PACKAGE_JS__'
 if fragment.count(input_package_marker) != 1:
     raise ValueError('Expected exactly one input draft package placeholder')
 fragment = fragment.replace(input_package_marker, (ROOT / 'src/input-draft-package.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
+workflow_package_marker = '__WORKFLOW_DRAFT_PACKAGE_JS__'
+if fragment.count(workflow_package_marker) != 1:
+    raise ValueError('Expected exactly one workflow draft package placeholder')
+fragment = fragment.replace(workflow_package_marker, (ROOT / 'src/workflow-draft-package.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 profile = json.loads((ROOT / 'data/l01-model.json').read_text(encoding='utf-8'))
 if fragment.count('__L01_PROFILE_JSON__') != 1:
     raise ValueError('Expected exactly one L01 model profile placeholder')
