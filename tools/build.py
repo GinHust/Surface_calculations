@@ -21,6 +21,10 @@ if fragment.count(viewer_marker) != 1:
     raise ValueError('Expected exactly one structure viewer placeholder')
 viewer = (ROOT / 'src/structure-viewer.js').read_text(encoding='utf-8')
 fragment = fragment.replace(viewer_marker, viewer.replace('</script', '<\\/script'))
+demo_lifecycle_marker = '__DEMO_JOB_LIFECYCLE_JS__'
+if fragment.count(demo_lifecycle_marker) != 1:
+    raise ValueError('Expected exactly one demo job lifecycle placeholder')
+fragment = fragment.replace(demo_lifecycle_marker, (ROOT / 'src/demo-job-lifecycle.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 structure_configuration_marker = '__STRUCTURE_CONFIGURATION_JS__'
 if fragment.count(structure_configuration_marker) != 1:
     raise ValueError('Expected exactly one structure configuration placeholder')
