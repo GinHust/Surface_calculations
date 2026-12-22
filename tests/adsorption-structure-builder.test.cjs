@@ -8,8 +8,9 @@ test('defines matched clean, combined and isolated CH3 structures with explicit 
  const clean=neb.parse(r.clean),combined=neb.parse(r.combined),gas=neb.parse(r.adsorbate);
  assert.equal(r.status,'unrelaxed-starting-geometry-drafts');assert.equal(r.calculationHasRun,false);
  assert.deepEqual(clean.counts,[1,0]);assert.deepEqual(combined.species,['C','H']);assert.deepEqual(combined.counts,[2,3]);assert.deepEqual(gas.species,['C','H']);assert.deepEqual(gas.counts,[1,3]);
- assert.equal(r.mapping.surfaceCarbonIndex,1);assert.equal(r.mapping.removedHydrogenIndex,2);
+ assert.equal(r.mapping.surfaceCarbonSourceIndex,1);assert.equal(r.mapping.surfaceCarbonCleanIndex,1);assert.equal(r.mapping.removedHydrogenSourceIndex,2);assert.equal(r.mapping.addedMethylCarbonIndex,2);assert.deepEqual(r.mapping.addedMethylHydrogenIndices,[2,3,4]);
  assert(Math.abs(Math.hypot(...combined.cell.map((row,k)=>row.reduce((s,x,j)=>s+x*(combined.atoms[1].xyz[j]-combined.atoms[0].xyz[j]),0)))-1.54)<1e-8);
+ assert.match(r.inputs.incar,/ENCUT = 500/);assert.match(r.inputs.incar,/ISPIN = 2/);assert.match(r.inputs.kSlab,/3 3 1/);assert.match(r.inputs.kGas,/Gamma\n1 1 1/);assert(!r.inputs.incar.includes('NELECT'));
  assert(r.limitations.some(x=>x.includes('not a paper-derived')));
 });
 test('requires explicit carbon and bonded passivating hydrogen indices and valid starting distances',()=>{
@@ -17,4 +18,12 @@ test('requires explicit carbon and bonded passivating hydrogen indices and valid
  assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:1}),/valid 1-based/);
  assert.throws(()=>builder.build(poscar.replace('0.5545','0.60'),{surfaceCarbonIndex:1,passivatingHydrogenIndex:2}),/actual bonded pair/);
  assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,cc_A:3}),/Review C–C/);
+ assert.throws(()=>builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{charge:1}}),/Non-neutral cells need a POTCAR-specific NELECT/);
+ const hse=builder.build(poscar,{surfaceCarbonIndex:1,passivatingHydrogenIndex:2,protocol:{xc:'HSE06'}});assert.match(hse.inputs.incar,/LHFCALC = \.TRUE\./);assert.match(hse.inputs.incar,/HFSCREEN = 0.2/);
+});
+test('mounted panel exports all three POSCAR, INCAR and reference-appropriate KPOINTS drafts',()=>{
+ const old=global.document,elements=[];global.document={createElement(){const e={innerHTML:'',events:{},addEventListener(t,f){this.events[t]=f;},append(child){child.parentElement=this;}};elements.push(e);return e;}};
+ try{let archived=[];const panel=builder.create({archiveWriter(files){archived=files;return new Uint8Array([1]);}}),target={append(e){e.parentElement=this;}};panel.setProtocol({encut:600,kpoints:'5 5 1'});panel.setPOSCAR('slab.vasp',poscar);panel.mount(target);const host=elements.at(-1);for(const [key,value] of [['c','1'],['h','2']])host.events.input({target:{dataset:{ads:key},value}});const click=action=>host.events.click({target:{closest:()=>({dataset:{adsAction:action}})}});click('build');assert(host.innerHTML.includes('Three structures and matched VASP input drafts created.'));click('download');
+  assert(archived.some(([n])=>n==='CH3-adsorption-question/01-clean-slab/INCAR.draft'));assert(archived.some(([n,t])=>n==='CH3-adsorption-question/02-combined-slab-CH3/KPOINTS.draft'&&t.includes('5 5 1')));assert(archived.some(([n,t])=>n==='CH3-adsorption-question/03-isolated-CH3/KPOINTS.draft'&&t.includes('1 1 1')));assert(archived.some(([n])=>n==='CH3-adsorption-question/calculation.json'));
+ }finally{global.document=old;}
 });
