@@ -82,6 +82,10 @@ vasp_validator_marker = '__VASP_INPUT_VALIDATOR_JS__'
 if fragment.count(vasp_validator_marker) != 1:
     raise ValueError('Expected exactly one VASP input validator placeholder')
 fragment = fragment.replace(vasp_validator_marker, (ROOT / 'src/vasp-input-validator.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
+vasp_incar_marker = '__VASP_INCAR_PROFILES_JS__'
+if fragment.count(vasp_incar_marker) != 1:
+    raise ValueError('Expected exactly one VASP INCAR profiles placeholder')
+fragment = fragment.replace(vasp_incar_marker, (ROOT / 'src/vasp-incar-profiles.js').read_text(encoding='utf-8').replace('</script', '<\\/script'))
 vasp_result_marker = '__VASP_RESULT_PARSER_JS__'
 if fragment.count(vasp_result_marker) != 1:
     raise ValueError('Expected exactly one VASP result parser placeholder')
