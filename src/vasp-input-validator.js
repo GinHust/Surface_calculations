@@ -18,7 +18,13 @@
     if(!valid)return {error:'POSCAR species, counts, coordinate mode, selective flags or coordinate rows are malformed.'};
     const inv=inverse3(cell);if(!inv)return {error:'POSCAR scaled lattice cell is singular.'};
     const direct=/^d/i.test(mode),positions=coord.map(line=>{const xyz=line.trim().split(/\s+/).slice(0,3).map(Number);return direct?xyz:rowMul(xyz.map((x,i)=>scales.length===3?x*scales[i]:x*scalar),inv);});
-    return {structure:{species,counts,count,cell,positions,selective},volume:Math.abs(dot(cell[0],cross(cell[1],cell[2])))};
+    const selectiveFlags=coord.map(line=>selective?line.trim().split(/\s+/).slice(3,6).map(x=>/^t$/i.test(x)):[true,true,true]);
+    return {structure:{species,counts,count,cell,positions,selective,coordinateMode:mode,selectiveFlags},volume:Math.abs(dot(cell[0],cross(cell[1],cell[2])))};
+  }
+  function summarizeSelectiveDynamics(text){
+    const parsed=parsePoscar(String(text||''));if(parsed.error)return {error:parsed.error};
+    const s=parsed.structure,groups=new Map();for(const flags of s.selectiveFlags){const key=flags.map(x=>x?'T':'F').join(' ');groups.set(key,(groups.get(key)||0)+1);}
+    return {atomCount:s.count,selective:s.selective,coordinateMode:/^d/i.test(s.coordinateMode)?'Direct (fractional lattice directions)':'Cartesian (Cartesian directions)',groups:[...groups].map(([flags,count])=>({flags,count})),freeCounts:[0,1,2].map(axis=>s.selectiveFlags.filter(flags=>flags[axis]).length)};
   }
   function minimumPeriodicDistance(structure){const n=structure.count;if(n<2)return {singleAtom:true};if(n>300)return {skipped:true};let best=Infinity,pair=null;const speciesAt=index=>{let end=0;for(let i=0;i<structure.counts.length;i++){end+=structure.counts[i];if(index<end)return structure.species[i];}return '?';};for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const d=structure.positions[j].map((x,k)=>x-structure.positions[i][k]-Math.round(x-structure.positions[i][k]));for(let x=-2;x<=2;x++)for(let y=-2;y<=2;y++)for(let z=-2;z<=2;z++){const f=[d[0]+x,d[1]+y,d[2]+z],r=[0,1,2].map(k=>f[0]*structure.cell[0][k]+f[1]*structure.cell[1][k]+f[2]*structure.cell[2][k]),dist=norm(r);if(dist<best){best=dist;pair={first:i+1,second:j+1,firstSpecies:speciesAt(i),secondSpecies:speciesAt(j)};}}}return {distance:best,pair};}
   function validate(files={}){
@@ -52,5 +58,5 @@
     add('Scientific convergence','blocked','Converge cutoff, k-points, slab thickness, vacuum and force criteria for this model.');
     return {status:errors.length?'invalid':blockers.length?'draft-blocked':'structural-checks-passed',checks,errors,blockers,warnings,information,calculationHasRun:false};
   }
-  const api={validate};if(typeof module!=='undefined'&&module.exports)module.exports=api;else scope.SurfaceVaspInputValidator=api;
+  const api={validate,summarizeSelectiveDynamics};if(typeof module!=='undefined'&&module.exports)module.exports=api;else scope.SurfaceVaspInputValidator=api;
 })(globalThis);

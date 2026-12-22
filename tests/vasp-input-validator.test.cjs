@@ -1,6 +1,11 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {validate}=require('../src/vasp-input-validator.js');
+const {validate,summarizeSelectiveDynamics}=require('../src/vasp-input-validator.js');
+test('reports POSCAR selective dynamics by coordinate direction without treating them as fixed layers',()=>{
+  const poscar=['Diamond slab','1','4 0 0','0 4 0','0 0 18','C H','2 1','Selective dynamics','Direct','0 0 0 F F T','.5 .5 .5 F F T','.25 .25 .25 T T T'].join('\n');
+  const summary=summarizeSelectiveDynamics(poscar);assert.equal(summary.atomCount,3);assert.equal(summary.selective,true);assert.equal(summary.coordinateMode,'Direct (fractional lattice directions)');assert.deepEqual(summary.groups,[{flags:'F F T',count:2},{flags:'T T T',count:1}]);assert.deepEqual(summary.freeCounts,[1,1,3]);
+  const free=summarizeSelectiveDynamics(poscar.replace('Selective dynamics\n',''));assert.equal(free.selective,false);assert.deepEqual(free.groups,[{flags:'T T T',count:3}]);
+});
 const files={POSCAR:['Diamond slab','1','4 0 0','0 4 0','0 0 18','C H','2 1','Selective dynamics','Direct','0 0 0 T T F','.5 .5 .5 T T T','.25 .25 .25 T T T'].join('\n'),INCAR:'# DRAFT ONLY: review required\nENCUT = 500\nEDIFF = 1E-6\nISPIN = 2\nIBRION = 2\nNSW = 100',KPOINTS:['User mesh','0','Monkhorst-Pack','3 3 1','0 0 0'].join('\n')};
 test('valid structural files pass syntax checks and stay blocked on licensed inputs and convergence',()=>{
   const r=validate(files);assert.equal(r.status,'draft-blocked');assert(r.checks.filter(x=>['POSCAR','KPOINTS'].includes(x.name)).every(x=>x.status==='pass'));assert.equal(r.calculationHasRun,false);assert(r.blockers.some(x=>x.includes('licensed PAW')));
