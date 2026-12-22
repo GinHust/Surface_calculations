@@ -26,7 +26,7 @@ test('withholds the ZPE estimate whenever an explicit imaginary OUTCAR mode is p
 test('computes a labeled image-path electronic barrier without claiming a verified transition state',()=>{
   const poscar=['image','1','4 0 0','0 4 0','0 0 15','C H','1 1','Direct','0 0 0','0.5 0.5 0.5'].join('\n'),outcar=e=>'free energy TOTEN = '+e+' eV\nreached required accuracy - stopping structural energy minimisation';
   const r=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar},{name:'02/POSCAR',text:poscar}]);
-  assert.equal(r.pathAnalysis.forwardBarrier_eV,.8);assert.equal(r.pathAnalysis.reverseBarrier_eV,.5);assert.equal(r.pathAnalysis.reactionEnergy_eV,.3);assert.equal(r.pathAnalysis.images.length,3);assert.match(r.pathAnalysis.tsStatus,/candidate-maximum-only/);
+  assert.equal(r.pathAnalysis.forwardBarrier_eV,.8);assert.equal(r.pathAnalysis.reverseBarrier_eV,.5);assert.equal(r.pathAnalysis.reactionEnergy_eV,.3);assert.equal(r.pathAnalysis.images.length,3);assert.match(r.pathAnalysis.tsStatus,/candidate-maximum-only/);const host={innerHTML:'',addEventListener(){}};create({initial:r}).mount(host);assert.match(host.innerHTML,/NEB electronic energy profile relative to image 00/);assert.match(host.innerHTML,/eV relative to image 00/);
 });
 test('withholds barrier estimates when image convergence markers or POSCARs are incomplete',()=>{
   const outcar=e=>'free energy TOTEN = '+e+' eV',r=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)}]);
