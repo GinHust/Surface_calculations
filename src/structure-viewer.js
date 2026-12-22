@@ -95,6 +95,17 @@
     structure.positions.forEach((position,index)=>{if(position.length!==3||position.some(v=>!Number.isFinite(Number(v))))fail('invalid');const row=position.map(v=>Number(v).toFixed(12));if(structure.selective){const flags=structure.flags?.[index];if(!Array.isArray(flags)||flags.length!==3)fail('invalid');row.push(...flags.map(v=>v?'T':'F'));}if(structure.comments?.[index])row.push('! '+String(structure.comments[index]).replace(/[\r\n]/g,' '));lines.push(row.join(' '));});
     return lines.join('\n')+'\n';
   }
+  function insertEditableAtom(structure,element,position,flags=[true,true,true]){
+    if(!structure||!elements.has(element)||!Array.isArray(position)||position.length!==3||position.some(v=>!Number.isFinite(Number(v))))fail('invalid');
+    const next={...structure,species:[...structure.species],counts:[...structure.counts],positions:structure.positions.map(row=>[...row]),flags:structure.selective?structure.flags.map(row=>[...row]):null,comments:[...(structure.comments||[])]};let group=next.species.indexOf(element),index;
+    if(group<0){group=next.species.length;next.species.push(element);next.counts.push(0);index=next.positions.length;}else index=next.counts.slice(0,group+1).reduce((a,b)=>a+b,0);
+    next.counts[group]++;next.positions.splice(index,0,position.map(Number));next.comments.splice(index,0,'');if(next.selective)next.flags.splice(index,0,flags.map(Boolean));return next;
+  }
+  function deleteEditableAtom(structure,index){
+    if(!structure||!Number.isInteger(index)||index<0||index>=structure.positions.length||structure.positions.length<2)fail('invalid');
+    const next={...structure,species:[...structure.species],counts:[...structure.counts],positions:structure.positions.map(row=>[...row]),flags:structure.selective?structure.flags.map(row=>[...row]):null,comments:[...(structure.comments||[])]};let group=0,end=next.counts[0];while(index>=end&&group<next.counts.length-1){group++;end+=next.counts[group];}
+    next.positions.splice(index,1);next.comments.splice(index,1);if(next.selective)next.flags.splice(index,1);next.counts[group]--;if(next.counts[group]===0){next.counts.splice(group,1);next.species.splice(group,1);}return next;
+  }
   const demo = ['Diamond cubic cell - ideal geometry, visualization only', '3.567', '1 0 0', '0 1 0', '0 0 1', 'C', '8', 'Direct', '0 0 0', '0 .5 .5', '.5 0 .5', '.5 .5 0', '.25 .25 .25', '.25 .75 .75', '.75 .25 .75', '.75 .75 .25'].join('\n');
   const labels = {
     title: ['원자 구조 뷰어', 'Atomic Structure Viewer'],
@@ -149,7 +160,7 @@
       <div class="tabs structure-toolbar" role="group"><button type="button" class="button" data-sv-view="top" data-sv-text="top"></button><button type="button" class="button" data-sv-view="front" data-sv-text="front"></button><button type="button" class="button" data-sv-view="side" data-sv-text="side"></button><button type="button" class="button" data-sv-view="free" data-sv-text="free"></button><button type="button" class="button" data-sv-action="fit" data-sv-text="fit"></button><button type="button" class="button" data-sv-action="plus" data-sv-text="plus"></button><button type="button" class="button" data-sv-action="minus" data-sv-text="minus"></button></div>
       <div class="structure-stage"><div class="structure-canvas" role="img"></div><div class="structure-empty" data-sv-text="empty"></div></div>
       <p class="small structure-status" role="status" aria-live="polite"></p><p class="small structure-error" role="alert" hidden></p>
-      <details class="panel structure-editor"><summary>Edit periodic structure coordinates</summary><p class="small">Edit POSCAR text, then validate and reload the 3D preview. This checks file syntax and geometry fields; it does not validate chemistry or convergence.</p><label>POSCAR<textarea data-sv-poscar rows="12" spellcheck="false"></textarea></label><div class="row"><button type="button" class="button" data-sv-action="apply-edits">Validate and update preview</button><button type="button" class="button" data-sv-action="undo">Undo</button><button type="button" class="button" data-sv-action="redo">Redo</button></div><div class="item" data-sv-atom-editor hidden><h3>Selected atom editor</h3><p class="small">Click an atom in the 3D view, or enter its one-based POSCAR index. Coordinates are edited in Direct fractional units.</p><div class="fields"><label>Atom index<input type="number" min="1" step="1" data-sv-atom-index></label><label>Element<input data-sv-atom-element readonly></label><label>Direct x<input type="number" step="any" data-sv-atom-x></label><label>Direct y<input type="number" step="any" data-sv-atom-y></label><label>Direct z<input type="number" step="any" data-sv-atom-z></label></div><div class="row" data-sv-flags hidden><label class="check"><input type="checkbox" data-sv-flag-x>Move x</label><label class="check"><input type="checkbox" data-sv-flag-y>Move y</label><label class="check"><input type="checkbox" data-sv-flag-z>Move z</label></div><button type="button" class="button primary" data-sv-action="apply-atom">Apply atom edit and update POSCAR + 3D view</button></div></details>
+      <details class="panel structure-editor"><summary>Edit periodic structure coordinates</summary><p class="small">Edit POSCAR text, then validate and reload the 3D preview. This checks file syntax and geometry fields; it does not validate chemistry or convergence.</p><label>POSCAR<textarea data-sv-poscar rows="12" spellcheck="false"></textarea></label><div class="row"><button type="button" class="button" data-sv-action="apply-edits">Validate and update preview</button><button type="button" class="button" data-sv-action="undo">Undo</button><button type="button" class="button" data-sv-action="redo">Redo</button></div><div class="item" data-sv-atom-editor hidden><h3>Selected atom editor</h3><p class="small">Click an atom in the 3D view, or enter its one-based POSCAR index. Coordinates are edited in Direct fractional units.</p><div class="fields"><label>Atom index<input type="number" min="1" step="1" data-sv-atom-index></label><label>Element<input data-sv-atom-element readonly></label><label>Direct x<input type="number" step="any" data-sv-atom-x></label><label>Direct y<input type="number" step="any" data-sv-atom-y></label><label>Direct z<input type="number" step="any" data-sv-atom-z></label></div><div class="row" data-sv-flags hidden><label class="check"><input type="checkbox" data-sv-flag-x>Move x</label><label class="check"><input type="checkbox" data-sv-flag-y>Move y</label><label class="check"><input type="checkbox" data-sv-flag-z>Move z</label></div><div class="row"><button type="button" class="button primary" data-sv-action="apply-atom">Apply atom edit and update POSCAR + 3D view</button><button type="button" class="button" data-sv-action="delete-atom">Delete selected atom</button></div><div class="item"><h3>Add atom explicitly</h3><p class="small">Enter an element and Direct fractional coordinates. Existing species order is preserved; a new element adds a POSCAR block and requires POTCAR remapping.</p><div class="fields"><label>Element<input maxlength="2" data-sv-add-element placeholder="C"></label><label>Direct x<input type="number" step="any" data-sv-add-x></label><label>Direct y<input type="number" step="any" data-sv-add-y></label><label>Direct z<input type="number" step="any" data-sv-add-z></label></div><button type="button" class="button" data-sv-action="add-atom">Add atom and update POSCAR + 3D view</button></div></div></details>
       <div class="row between"><div class="row"><label class="check"><input type="checkbox" data-sv-cell checked><span data-sv-text="cell"></span></label><label class="check"><input type="checkbox" data-sv-bonds checked><span data-sv-text="bonds"></span></label></div><div class="row"><button type="button" class="button" data-sv-action="png" data-sv-text="png"></button><button type="button" class="button" data-sv-action="clear" data-sv-text="clear"></button></div></div>
       <p class="small structure-note" data-sv-text="hint"></p><p class="small" data-sv-text="privacy"></p>`;
     const canvas = panel.querySelector('.structure-canvas');
@@ -158,7 +169,7 @@
     const cell = panel.querySelector('[data-sv-cell]');
     const bonds = panel.querySelector('[data-sv-bonds]');
     const poscarEditor = panel.querySelector('[data-sv-poscar]');
-    const atomEditor=panel.querySelector('[data-sv-atom-editor]'),atomIndex=panel.querySelector('[data-sv-atom-index]'),atomElement=panel.querySelector('[data-sv-atom-element]'),atomInputs=['x','y','z'].map(axis=>panel.querySelector(`[data-sv-atom-${axis}]`)),flagRow=panel.querySelector('[data-sv-flags]'),flagInputs=['x','y','z'].map(axis=>panel.querySelector(`[data-sv-flag-${axis}]`));
+    const atomEditor=panel.querySelector('[data-sv-atom-editor]'),atomIndex=panel.querySelector('[data-sv-atom-index]'),atomElement=panel.querySelector('[data-sv-atom-element]'),atomInputs=['x','y','z'].map(axis=>panel.querySelector(`[data-sv-atom-${axis}]`)),flagRow=panel.querySelector('[data-sv-flags]'),flagInputs=['x','y','z'].map(axis=>panel.querySelector(`[data-sv-flag-${axis}]`)),addElement=panel.querySelector('[data-sv-add-element]'),addInputs=['x','y','z'].map(axis=>panel.querySelector(`[data-sv-add-${axis}]`));
     let locale = 'en', viewer, model, record, editable=null, selectedAtom=null, undoStack=[],redoStack=[], angle = 'top', pending = false, request = 0, errorKey = '';
     const t = key => labels[key][locale === 'en' ? 1 : 0];
     function remember(stack,text){stack.push(text);if(stack.length>8)stack.shift();}
@@ -175,9 +186,12 @@
       panel.querySelector('[data-sv-action="apply-edits"]').disabled = pending || !record || record.format !== 'vasp';
       panel.querySelector('.structure-editor').hidden = !record || record.format !== 'vasp';
       panel.querySelector('[data-sv-action="apply-atom"]').disabled=pending||!editable||selectedAtom===null;
+      panel.querySelector('[data-sv-action="delete-atom"]').disabled=pending||!editable||editable.positions.length<2||selectedAtom===null;
+      panel.querySelector('[data-sv-action="add-atom"]').disabled=pending||!editable;
       panel.querySelector('[data-sv-action="undo"]').disabled=pending||!undoStack.length;
       panel.querySelector('[data-sv-action="redo"]').disabled=pending||!redoStack.length;
       atomIndex.disabled=pending||!editable;atomInputs.forEach(input=>input.disabled=pending||!editable);flagInputs.forEach(input=>input.disabled=pending||!editable||!editable.selective);
+      addElement.disabled=pending||!editable;addInputs.forEach(input=>input.disabled=pending||!editable);
       atomEditor.hidden=!editable;
       if(atomIndex)atomIndex.max=String(editable?.positions.length||1);
       status.textContent = pending ? t('loading') : record ? `${record.name} · ${record.count} ${t('loaded')} · ${record.hasCell ? 'Å' : t('noCell')}${record.demo ? ' · ' + t('demo') : ''}` : '';
@@ -231,7 +245,7 @@
         if(prepared.format==='vasp')candidate.setClickable({},true,atom=>{if(Number.isInteger(atom.index)){selectAtom(atom.index);style();update();}});
         if (model) { viewer.removeUnitCell(model); viewer.removeModel(model); }
         model = candidate; candidate = null;
-        record = {name, count: atoms.length, hasCell: Boolean(model.getCrystData()), demo: isDemo, format: prepared.format, text: prepared.format === 'vasp' ? text : null};
+        record = {name, count: atoms.length, hasCell: Boolean(model.getCrystData()), demo: isDemo, format: prepared.format, text: prepared.format === 'vasp' ? text : null,editedFromViewer:preserveHistory};
         editable=prepared.format==='vasp'?parseEditablePOSCAR(text):null;selectedAtom=editable?.positions.length?0:null;if(selectedAtom!==null)selectAtom(selectedAtom);else atomEditor.hidden=true;
         if (poscarEditor) poscarEditor.value = record.text || '';
         style(); orient('top');
@@ -267,6 +281,14 @@
           if(!editable||selectedAtom===null)break;
           try{const position=atomInputs.map(input=>Number(input.value));if(position.some(value=>!Number.isFinite(value)))fail('invalid');remember(undoStack,record.text);redoStack=[];editable.positions[selectedAtom]=position;if(editable.selective)editable.flags[selectedAtom]=flagInputs.map(input=>input.checked);const text=serializeEditablePOSCAR(editable);poscarEditor.value=text;load(record.name,()=>Promise.resolve(text),record.demo,true);}catch(_){errorKey='invalid';update();}
           break;
+        case 'add-atom':
+          if(!editable)break;
+          try{const raw=addElement.value.trim(),element=raw?raw[0].toUpperCase()+raw.slice(1).toLowerCase():'',position=addInputs.map(input=>input.value.trim()===''?NaN:Number(input.value));if(position.some(value=>!Number.isFinite(value)))fail('invalid');const next=insertEditableAtom(editable,element,position);remember(undoStack,record.text);redoStack=[];const text=serializeEditablePOSCAR(next);poscarEditor.value=text;load(record.name,()=>Promise.resolve(text),record.demo,true);}catch(_){errorKey='invalid';update();}
+          break;
+        case 'delete-atom':
+          if(!editable||selectedAtom===null)break;
+          try{const next=deleteEditableAtom(editable,selectedAtom);remember(undoStack,record.text);redoStack=[];const text=serializeEditablePOSCAR(next);poscarEditor.value=text;load(record.name,()=>Promise.resolve(text),record.demo,true);}catch(_){errorKey='invalid';update();}
+          break;
         case 'undo':if(undoStack.length){remember(redoStack,record.text);const text=undoStack.pop();poscarEditor.value=text;load(record.name,()=>Promise.resolve(text),record.demo,true);}break;
         case 'redo':if(redoStack.length){remember(undoStack,record.text);const text=redoStack.pop();poscarEditor.value=text;load(record.name,()=>Promise.resolve(text),record.demo,true);}break;
         case 'apply-edits':
@@ -288,7 +310,7 @@
       mount(host, nextLocale) { locale = 'en'; host.appendChild(panel); update(); if (viewer) { viewer.resize(); viewer.render(); } }
     };
   }
-  const api = {create, prepareFile, normalizePOSCAR, parseEditablePOSCAR, serializeEditablePOSCAR, demo};
+  const api = {create, prepareFile, normalizePOSCAR, parseEditablePOSCAR, serializeEditablePOSCAR, insertEditableAtom, deleteEditableAtom, demo};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else scope.SurfaceStructureViewer = api;
 })(globalThis);
