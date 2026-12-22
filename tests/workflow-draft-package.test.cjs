@@ -18,3 +18,9 @@ test('rejects workflow packages with run claims, unsafe identifiers or forward d
 test('fails clearly when the expanded scaffold would exceed the archive file limit',()=>{
   const files=base();for(let i=0;i<30;i++)files[`input-${i}.txt`]='draft';assert.throws(()=>scaffold.augment(files,{workflow:plan()}),/file limit/);
 });
+test('copies validated paper provenance into every standalone job record',()=>{
+  const workflow=plan();workflow.source={id:'L01',title:'Nitrogen incorporation on diamond',url:'https://example.org/paper',locators:['Main text §2']};workflow.jobs[0].sourceLocator='Table 1';
+  const out=scaffold.augment(base(),{workflow});const job=JSON.parse(out['workflow/jobs/c1-relax/calculation.json']);
+  assert.deepEqual(job.source,{paper:{id:'L01',title:'Nitrogen incorporation on diamond',url:'https://example.org/paper'},locators:['Main text §2'],jobLocator:'Table 1'});
+  for(const source of [{...workflow.source,url:'http://example.org/paper'},{...workflow.source,locators:[]}]){workflow.source=source;assert.throws(()=>scaffold.augment(base(),{workflow}),/paper provenance/);}
+});

@@ -18,12 +18,15 @@
     if(!workflow)return result;
     if(workflow.status!=='draft-not-run'||workflow.calculationHasRun!==false||!Array.isArray(workflow.jobs)||workflow.jobs.length<1||workflow.jobs.length>MAX_JOBS)throw Error('Only a bounded, blocked research workflow can be packaged.');
     if(Object.keys(result).length+workflow.jobs.length+2>MAX_PACKAGE_FILES)throw Error('Workflow scaffold exceeds the draft archive file limit. Reduce the workflow or split it into reviewed packages.');
+    const source=workflow.source;
+    if(source!==undefined&&(!source||typeof source.id!=='string'||!source.id.trim()||typeof source.title!=='string'||!source.title.trim()||typeof source.url!=='string'||!/^https:\/\//.test(source.url)||!Array.isArray(source.locators)||!source.locators.length||source.locators.some(x=>typeof x!=='string'||!x.trim())))throw Error('Workflow paper provenance must include an HTTPS source and valid locators.');
     const seen=new Set(),jobs=[];
     for(const raw of workflow.jobs){
       if(!raw||!safeId(raw.id)||!safeId(raw.task)||seen.has(raw.id)||!Array.isArray(raw.dependsOn)||raw.dependsOn.some(id=>!seen.has(id)))throw Error('Workflow jobs must be uniquely named and ordered by dependency.');
       for(const field of ['requiredInputs','expectedOutputs','blockers'])if(!Array.isArray(raw[field])||raw[field].some(x=>typeof x!=='string'))throw Error(`Workflow job ${raw.id} has invalid ${field}.`);
       seen.add(raw.id);
       const job={id:raw.id,name:raw.name||raw.task,purpose:raw.purpose||'',task:raw.task,dependencies:[...raw.dependsOn],requiredInputs:[...raw.requiredInputs],expectedOutputs:[...raw.expectedOutputs],status:'blocked',blockers:[...raw.blockers],convergenceReview:convergenceReview(raw.task)};
+      if(source)job.source={paper:{id:source.id,title:source.title,url:source.url},locators:[...source.locators],jobLocator:typeof raw.sourceLocator==='string'?raw.sourceLocator:null};
       jobs.push(job);
       result[`workflow/jobs/${raw.id}-${raw.task}/calculation.json`]=JSON.stringify(job,null,2)+'\n';
     }

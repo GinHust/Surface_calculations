@@ -4461,12 +4461,15 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
     if(!workflow)return result;
     if(workflow.status!==&#x27;draft-not-run&#x27;||workflow.calculationHasRun!==false||!Array.isArray(workflow.jobs)||workflow.jobs.length&lt;1||workflow.jobs.length&gt;MAX_JOBS)throw Error(&#x27;Only a bounded, blocked research workflow can be packaged.&#x27;);
     if(Object.keys(result).length+workflow.jobs.length+2&gt;MAX_PACKAGE_FILES)throw Error(&#x27;Workflow scaffold exceeds the draft archive file limit. Reduce the workflow or split it into reviewed packages.&#x27;);
+    const source=workflow.source;
+    if(source!==undefined&amp;&amp;(!source||typeof source.id!==&#x27;string&#x27;||!source.id.trim()||typeof source.title!==&#x27;string&#x27;||!source.title.trim()||typeof source.url!==&#x27;string&#x27;||!/^https:\/\//.test(source.url)||!Array.isArray(source.locators)||!source.locators.length||source.locators.some(x=&gt;typeof x!==&#x27;string&#x27;||!x.trim())))throw Error(&#x27;Workflow paper provenance must include an HTTPS source and valid locators.&#x27;);
     const seen=new Set(),jobs=[];
     for(const raw of workflow.jobs){
       if(!raw||!safeId(raw.id)||!safeId(raw.task)||seen.has(raw.id)||!Array.isArray(raw.dependsOn)||raw.dependsOn.some(id=&gt;!seen.has(id)))throw Error(&#x27;Workflow jobs must be uniquely named and ordered by dependency.&#x27;);
       for(const field of [&#x27;requiredInputs&#x27;,&#x27;expectedOutputs&#x27;,&#x27;blockers&#x27;])if(!Array.isArray(raw[field])||raw[field].some(x=&gt;typeof x!==&#x27;string&#x27;))throw Error(`Workflow job ${raw.id} has invalid ${field}.`);
       seen.add(raw.id);
       const job={id:raw.id,name:raw.name||raw.task,purpose:raw.purpose||&#x27;&#x27;,task:raw.task,dependencies:[...raw.dependsOn],requiredInputs:[...raw.requiredInputs],expectedOutputs:[...raw.expectedOutputs],status:&#x27;blocked&#x27;,blockers:[...raw.blockers],convergenceReview:convergenceReview(raw.task)};
+      if(source)job.source={paper:{id:source.id,title:source.title,url:source.url},locators:[...source.locators],jobLocator:typeof raw.sourceLocator===&#x27;string&#x27;?raw.sourceLocator:null};
       jobs.push(job);
       result[`workflow/jobs/${raw.id}-${raw.task}/calculation.json`]=JSON.stringify(job,null,2)+&#x27;\n&#x27;;
     }
