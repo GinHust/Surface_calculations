@@ -13,6 +13,18 @@ test('DOS drafts use their own required INCAR set',()=>{
   const r=validate({...files,INCAR:'# DOS draft\nSYSTEM = diamond DOS\nENCUT=500\nEDIFF=1e-7\nISPIN=2\nICHARG=11\nISMEAR=-5\nNSW=0'});
   assert(r.checks.find(x=>x.name==='INCAR required tags').status==='pass');
 });
+test('validates scaled cell geometry and periodic minimum-image overlaps',()=>{
+  const poscar=['Diamond cell','1','4 0 0','0 4 0','0 0 18','C','2','Direct','0 0 0','0.95 0 0'].join('\n'),r=validate({...files,POSCAR:poscar});
+  assert.equal(r.status,'invalid');assert.match(r.errors.find(x=>x.includes('Near-overlap')),/0\.2000 Å/);assert.match(r.checks.find(x=>x.name==='Cell geometry').detail,/volume: 288\.00000 Å³/);
+});
+test('supports VASP target-volume and anisotropic POSCAR scaling with Cartesian coordinates',()=>{
+  const target=['Volume-scaled cell','-64','1 0 0','0 1 0','0 0 1','C H','1 1','Cartesian','0 0 0','0.5 0.5 0.5'].join('\n'),r=validate({...files,POSCAR:target});
+  assert.notEqual(r.checks.find(x=>x.name==='POSCAR').status,'error');assert.match(r.checks.find(x=>x.name==='Cell geometry').detail,/64\.00000 Å³/);
+  const anisotropic=target.replace('-64','2 3 4');assert.notEqual(validate({...files,POSCAR:anisotropic}).checks.find(x=>x.name==='POSCAR').status,'error');
+});
+test('rejects invalid selective-dynamics flags instead of accepting partial rows',()=>{
+  const poscar=files.POSCAR.replace('0 0 0 T T F','0 0 0 T F X'),r=validate({...files,POSCAR:poscar});assert.equal(r.checks.find(x=>x.name==='POSCAR').status,'error');
+});
 test('accepts an in-memory licensed POTCAR only when bytes, manifest and current POSCAR species order agree',()=>{
   const potcar={text:'VRHFIN = C: s2p2\nTITEL = PAW_PBE C 01Jan2000\nEnd of Dataset\nVRHFIN = H: s1\nTITEL = PAW_PBE H 01Jan2000\nEnd of Dataset\n',manifest:{status:'assembled-locally-review-before-use',species_order:['C','H'],atom_counts:[2,1],datasets:[{element:'C',count:2,dataset:'C'},{element:'H',count:1,dataset:'H'}]}};
   const r=validate({...files,POTCAR:potcar});assert.equal(r.checks.find(x=>x.name==='Licensed POTCAR').status,'pass');assert(r.blockers.some(x=>x.includes('Converge cutoff')));assert.equal(r.calculationHasRun,false);

@@ -2,16 +2,32 @@
 (function(scope){
   'use strict';
   const requiredRelax=['ENCUT','EDIFF','ISPIN','IBRION','NSW'];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const norm=a=>Math.sqrt(dot(a,a));
+  function inverse3(m){const d=dot(m[0],cross(m[1],m[2]));if(!Number.isFinite(d)||Math.abs(d)<1e-9)return null;return [[m[1][1]*m[2][2]-m[1][2]*m[2][1],m[0][2]*m[2][1]-m[0][1]*m[2][2],m[0][1]*m[1][2]-m[0][2]*m[1][1]],[m[1][2]*m[2][0]-m[1][0]*m[2][2],m[0][0]*m[2][2]-m[0][2]*m[2][0],m[0][2]*m[1][0]-m[0][0]*m[1][2]],[m[1][0]*m[2][1]-m[1][1]*m[2][0],m[0][1]*m[2][0]-m[0][0]*m[2][1],m[0][0]*m[1][1]-m[0][1]*m[1][0]]].map(row=>row.map(x=>x/d));}
+  function rowMul(a,m){return [0,1,2].map(j=>a[0]*m[0][j]+a[1]*m[1][j]+a[2]*m[2][j]);}
+  function parsePoscar(text){
+    const lines=text.trim().split(/\r?\n/),scales=(lines[1]||'').trim().split(/\s+/).map(Number),rawCell=lines.slice(2,5).map(line=>line.trim().split(/\s+/).slice(0,3).map(Number));
+    if(![1,3].includes(scales.length)||scales.some(x=>!Number.isFinite(x))||scales.length===3&&scales.some(x=>x<=0)||scales.length===1&&scales[0]===0||rawCell.length!==3||rawCell.some(r=>r.length!==3||r.some(x=>!Number.isFinite(x))))return {error:'POSCAR scale factor or lattice vectors are malformed.'};
+    const rawVolume=dot(rawCell[0],cross(rawCell[1],rawCell[2]));if(Math.abs(rawVolume)<1e-9)return {error:'POSCAR lattice cell has zero volume.'};
+    const scalar=scales.length===1?(scales[0]<0?Math.cbrt(Math.abs(scales[0]/rawVolume)):scales[0]):1;
+    const cell=rawCell.map(row=>row.map((x,j)=>scales.length===3?x*scales[j]:x*scalar));
+    const species=(lines[5]||'').trim().split(/\s+/),counts=(lines[6]||'').trim().split(/\s+/).map(Number),selective=/^s/i.test((lines[7]||'').trim()),mode=(lines[selective?8:7]||'').trim(),count=counts.reduce((a,b)=>a+b,0),start=selective?9:8,coord=lines.slice(start,start+count);
+    const valid=species.length>0&&species.every(x=>/^[A-Z][a-z]?$/.test(x))&&counts.length===species.length&&counts.every(x=>Number.isSafeInteger(x)&&x>0)&&count<=100000&&/^(Direct|Cartesian|K|C)/i.test(mode)&&coord.length===count&&coord.every(line=>{const parts=line.trim().split(/\s+/);return parts.length>=(selective?6:3)&&parts.slice(0,3).every(x=>Number.isFinite(Number(x)))&&(!selective||parts.slice(3,6).every(x=>/^(T|F)$/i.test(x)));});
+    if(!valid)return {error:'POSCAR species, counts, coordinate mode, selective flags or coordinate rows are malformed.'};
+    const inv=inverse3(cell);if(!inv)return {error:'POSCAR scaled lattice cell is singular.'};
+    const direct=/^d/i.test(mode),positions=coord.map(line=>{const xyz=line.trim().split(/\s+/).slice(0,3).map(Number);return direct?xyz:rowMul(xyz.map((x,i)=>scales.length===3?x*scales[i]:x*scalar),inv);});
+    return {structure:{species,counts,count,cell,positions,selective},volume:Math.abs(dot(cell[0],cross(cell[1],cell[2])))};
+  }
+  function minimumPeriodicDistance(structure){const n=structure.count;if(n<2)return {singleAtom:true};if(n>300)return {skipped:true};let best=Infinity,pair=null;const speciesAt=index=>{let end=0;for(let i=0;i<structure.counts.length;i++){end+=structure.counts[i];if(index<end)return structure.species[i];}return '?';};for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const d=structure.positions[j].map((x,k)=>x-structure.positions[i][k]-Math.round(x-structure.positions[i][k]));for(let x=-2;x<=2;x++)for(let y=-2;y<=2;y++)for(let z=-2;z<=2;z++){const f=[d[0]+x,d[1]+y,d[2]+z],r=[0,1,2].map(k=>f[0]*structure.cell[0][k]+f[1]*structure.cell[1][k]+f[2]*structure.cell[2][k]),dist=norm(r);if(dist<best){best=dist;pair={first:i+1,second:j+1,firstSpecies:speciesAt(i),secondSpecies:speciesAt(j)};}}}return {distance:best,pair};}
   function validate(files={}){
-    const checks=[],errors=[],blockers=[];let structure=null;
-    const add=(name,status,detail)=>{checks.push({name,status,detail});if(status==='error')errors.push(detail);if(status==='blocked')blockers.push(detail);};
+    const checks=[],errors=[],blockers=[],warnings=[],information=[];let structure=null;
+    const add=(name,status,detail)=>{checks.push({name,status,detail});if(status==='error')errors.push(detail);if(status==='blocked')blockers.push(detail);if(status==='warning')warnings.push(detail);if(status==='information')information.push(detail);};
     const poscar=String(files.POSCAR||'');
     if(!poscar||/^\s*#/.test(poscar))add('POSCAR','blocked','A reviewed periodic POSCAR is required.');
-    else {const lines=poscar.trim().split(/\r?\n/),species=(lines[5]||'').trim().split(/\s+/),counts=(lines[6]||'').trim().split(/\s+/).map(Number),selective=/^s/i.test((lines[7]||'').trim()),mode=(lines[selective?8:7]||'').trim();
-      const count=counts.reduce((a,b)=>a+b,0),coord=lines.slice((selective?9:8),(selective?9:8)+count);
-      const valid=species.length>0&&species.every(x=>/^[A-Z][a-z]?$/.test(x))&&counts.length===species.length&&counts.every(x=>Number.isSafeInteger(x)&&x>0)&&/^(Direct|Cartesian|K|C)/i.test(mode)&&coord.length===count&&coord.every(line=>line.trim().split(/\s+/).slice(0,3).length===3&&line.trim().split(/\s+/).slice(0,3).every(x=>Number.isFinite(Number(x))));
-      if(valid)structure={species,counts,count};
-      add('POSCAR',valid?'pass':'error',valid?`${count} coordinates and ${species.length} ordered species blocks parsed.`:'POSCAR species, counts, coordinate mode or coordinate rows are malformed.');
+    else {const parsed=parsePoscar(poscar);if(parsed.structure)structure=parsed.structure;add('POSCAR',structure?'pass':'error',structure?`${structure.count} coordinates, scaled cell and ${structure.species.length} ordered species blocks parsed.`:parsed.error);
+      if(structure){add('Cell geometry','pass',`Periodic cell volume: ${parsed.volume.toFixed(5)} Å³. Scale factor and lattice are non-singular.`);const proximity=minimumPeriodicDistance(structure);if(proximity.skipped)add('Minimum-image distance','information','Periodic pair-distance screen skipped for more than 300 atoms; inspect the structure in a geometry tool.');else if(proximity.singleAtom)add('Minimum-image distance','information','A single-atom structure has no distinct atom pair to screen.');else if(proximity.distance<0.35)add('Minimum-image distance','error',`Near-overlap: atoms ${proximity.pair.first} (${proximity.pair.firstSpecies}) and ${proximity.pair.second} (${proximity.pair.secondSpecies}) are ${proximity.distance.toFixed(4)} Å apart under periodic boundaries.`);else if(proximity.distance<0.65)add('Minimum-image distance','warning',`Close periodic pair: atoms ${proximity.pair.first} (${proximity.pair.firstSpecies}) and ${proximity.pair.second} (${proximity.pair.secondSpecies}) are ${proximity.distance.toFixed(4)} Å apart; review this geometry.`);else add('Minimum-image distance','pass',`Shortest periodic pair distance: ${proximity.distance.toFixed(4)} Å. This screen does not validate bonding or chemistry.`);}
     }
     const incar=String(files.INCAR||'');
     if(!incar)add('INCAR','error','INCAR is missing.');
@@ -34,7 +50,7 @@
       else add('Licensed POTCAR','pass','Local POTCAR bytes and manifest match the POSCAR species/count order. Dataset suitability, release and license remain for user review.');
     }
     add('Scientific convergence','blocked','Converge cutoff, k-points, slab thickness, vacuum and force criteria for this model.');
-    return {status:errors.length?'invalid':blockers.length?'draft-blocked':'structural-checks-passed',checks,errors,blockers,calculationHasRun:false};
+    return {status:errors.length?'invalid':blockers.length?'draft-blocked':'structural-checks-passed',checks,errors,blockers,warnings,information,calculationHasRun:false};
   }
   const api={validate};if(typeof module!=='undefined'&&module.exports)module.exports=api;else scope.SurfaceVaspInputValidator=api;
 })(globalThis);
