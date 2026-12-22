@@ -32,15 +32,18 @@ test('computes a labeled image-path electronic barrier without claiming a verifi
 test('withholds barrier estimates when image convergence markers or POSCARs are incomplete',()=>{
   const outcar=e=>'free energy TOTEN = '+e+' eV',r=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)}]);
   assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/POSCAR for every image OUTCAR/);assert.equal(r.energyRecordCount,3);
-  const poscar=['image','1','4 0 0','0 4 0','0 0 15','C','1','Direct','0 0 0'].join('\n'),p=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar}]);
+  const poscar=['image','1','4 0 0','0 4 0','0 0 15','C','1','Direct','0 0 0'].join('\n'),p=parse([{name:'00/OUTCAR',text:outcar(-10)},{name:'01/OUTCAR',text:outcar(-9.2)},{name:'02/OUTCAR',text:outcar(-9.7)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar},{name:'02/POSCAR',text:poscar}]);
   assert.equal(p.pathAnalysis,null);assert.match(p.pathAnalysisIssue,/required-accuracy/);
 });
 test('withholds path barriers when numeric image folders contain a gap',()=>{
-  const r=parse([{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'02/OUTCAR',text:'free energy TOTEN = -0.5 eV'}]);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/contiguous/);
+  const r=parse([{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'02/OUTCAR',text:'free energy TOTEN = -0.5 eV'},{name:'03/OUTCAR',text:'free energy TOTEN = -0.6 eV'}]);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/contiguous/);
+});
+test('does not call endpoint-only two-image data an NEB barrier path',()=>{
+  const r=parse([{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'01/OUTCAR',text:'free energy TOTEN = -0.5 eV'}]);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/at least one intermediate image/);
 });
 test('withholds path summary if uploaded image POSCAR cells or species ordering differ',()=>{
   const poscar=(species)=>['image','1','4 0 0','0 4 0','0 0 15',species,'1 1','Direct','0 0 0','0.5 0.5 0.5'].join('\n');
-  const files=[{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'01/OUTCAR',text:'free energy TOTEN = -0.5 eV'},{name:'00/POSCAR',text:poscar('C N')},{name:'01/POSCAR',text:poscar('N C')}];
+  const files=[{name:'00/OUTCAR',text:'free energy TOTEN = -1.0 eV'},{name:'01/OUTCAR',text:'free energy TOTEN = -0.5 eV'},{name:'02/OUTCAR',text:'free energy TOTEN = -0.6 eV'},{name:'00/POSCAR',text:poscar('C N')},{name:'01/POSCAR',text:poscar('N C')},{name:'02/POSCAR',text:poscar('C N')}];
   const r=parse(files);assert.equal(r.pathAnalysis,null);assert.match(r.pathAnalysisIssue,/species order/);
 });
 test('withholds NEB barriers when image methods, PAW titles or effective KPOINTS differ',()=>{
@@ -54,11 +57,11 @@ test('withholds NEB barriers when image methods, PAW titles or effective KPOINTS
 test('withholds mixed NEB roots and images without an explicit final energy',()=>{
   const poscar=['image','1','4 0 0','0 4 0','0 0 15','C','1','Direct','0 0 0'].join('\n'),out=energy=>`ENCUT = 500 eV\nPREC = Accurate\nGGA = PE\nISPIN = 2\nISMEAR = 0\nSIGMA = 0.05\nEDIFF = 1E-6\nTITEL = PAW_PBE C 08Apr2002\n${energy===null?'':'free energy TOTEN = '+energy+' eV\n'}reached required accuracy - stopping structural energy minimisation`,kp=['mesh','0','Gamma','1 1 1','0 0 0'].join('\n');
   const mixed=parse([{name:'path-a/00/OUTCAR',text:out(-2)},{name:'path-a/00/POSCAR',text:poscar},{name:'path-b/01/OUTCAR',text:out(-1)},{name:'path-b/01/POSCAR',text:poscar},{name:'path-a/KPOINTS',text:kp},{name:'path-b/KPOINTS',text:kp}]);assert.equal(mixed.pathAnalysis,null);assert.match(mixed.pathAnalysisIssue,/one NEB directory/);
-  const missing=parse([{name:'00/OUTCAR',text:out(-2)},{name:'01/OUTCAR',text:out(null)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar},{name:'KPOINTS',text:kp}]);assert.equal(missing.pathAnalysis,null);assert.match(missing.pathAnalysisIssue,/final explicit TOTEN/);
+  const missing=parse([{name:'00/OUTCAR',text:out(-2)},{name:'01/OUTCAR',text:out(null)},{name:'02/OUTCAR',text:out(-1.5)},{name:'00/POSCAR',text:poscar},{name:'01/POSCAR',text:poscar},{name:'02/POSCAR',text:poscar},{name:'KPOINTS',text:kp}]);assert.equal(missing.pathAnalysis,null);assert.match(missing.pathAnalysisIssue,/final explicit TOTEN/);
 });
 test('compares POSCAR cells after negative target-volume and anisotropic three-component scaling',()=>{
   const out=energy=>`ENCUT = 500 eV\nPREC = Accurate\nGGA = PE\nISPIN = 2\nISMEAR = 0\nSIGMA = 0.05\nEDIFF = 1E-6\nTITEL = PAW_PBE C 08Apr2002\nfree energy TOTEN = ${energy} eV\nreached required accuracy - stopping structural energy minimisation`,pos=(scale,cell=['4 0 0','0 4 0','0 0 15'])=>['scaled cell',scale,...cell,'C','1','Direct','0 0 0'].join('\n'),kp=['mesh','0','Gamma','1 1 1','0 0 0'].join('\n');
-  const files=[{name:'00/OUTCAR',text:out(-2)},{name:'01/OUTCAR',text:out(-1)},{name:'00/POSCAR',text:pos('-1920')},{name:'01/POSCAR',text:pos('2 3 2',['4 0 0','0 2.666666666666667 0','0 0 15'])},{name:'KPOINTS',text:kp}];
+  const files=[{name:'00/OUTCAR',text:out(-2)},{name:'01/OUTCAR',text:out(-1)},{name:'02/OUTCAR',text:out(-1.5)},{name:'00/POSCAR',text:pos('-1920')},{name:'01/POSCAR',text:pos('2 3 2',['4 0 0','0 2.666666666666667 0','0 0 15'])},{name:'02/POSCAR',text:pos('-1920')},{name:'KPOINTS',text:kp}];
   assert.ok(parse(files).pathAnalysis);files[3].text=pos('2 3 3',['4 0 0','0 2.666666666666667 0','0 0 11']);assert.equal(parse(files).pathAnalysis,null);assert.match(parse(files).pathAnalysisIssue,/cells differ/);
 });
 test('rejects unsupported files and oversized uploads',()=>{assert.throws(()=>parse([{name:'INCAR',text:'ENCUT=500'}]),/vasprun\.xml files are supported/);assert.throws(()=>parse([{name:'OUTCAR',text:'x'.repeat(25*1024*1024+1)}]),/25 MB/);});

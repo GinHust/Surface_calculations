@@ -4370,7 +4370,8 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
     const all=records.flatMap(x=&gt;x.energies),lastEnergy=all.at(-1)||null,relaxation=records.find(x=&gt;x.kind===&#x27;OUTCAR&#x27;)?.relaxationConverged||null,maxForce=records.find(x=&gt;x.kind===&#x27;OUTCAR&#x27;)?.maxForce||null;
     const imageRecords=records.filter(x=&gt;x.kind===&#x27;OUTCAR&#x27;).map(x=&gt;{const index=imageIndex(x.file,&#x27;OUTCAR&#x27;);return index!==null?{index,root:imageRoot(x.file),energy:x.energies.at(-1)||null,converged:Boolean(x.relaxationConverged),out:x}:null;}).filter(Boolean).sort((a,b)=&gt;a.root.localeCompare(b.root)||a.index-b.index);
     let pathAnalysis=null,pathAnalysisIssue=null;
-    if(imageRecords.length&gt;=2){
+    if(imageRecords.length===2){const roots=new Set(imageRecords.map(image=&gt;image.root));pathAnalysisIssue=roots.size!==1?&#x27;Path barrier withheld: numbered image OUTCAR files must come from one NEB directory; multiple path roots were selected.&#x27;:&#x27;Path barrier withheld: include at least one intermediate image in addition to the initial and final images.&#x27;;}
+    if(imageRecords.length&gt;=3){
       const roots=new Set(imageRecords.map(image=&gt;image.root)),indexes=imageRecords.map(x=&gt;x.index),unique=new Set(indexes).size===indexes.length,contiguous=unique&amp;&amp;indexes[0]===0&amp;&amp;indexes.every((value,i)=&gt;value===i);
       if(roots.size!==1)pathAnalysisIssue=&#x27;Path barrier withheld: numbered image OUTCAR files must come from one NEB directory; multiple path roots were selected.&#x27;;
       else if(!contiguous)pathAnalysisIssue=&#x27;Path barrier withheld: image folders must be unique and contiguous from 00.&#x27;;

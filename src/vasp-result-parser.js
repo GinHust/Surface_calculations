@@ -112,7 +112,8 @@
     const all=records.flatMap(x=>x.energies),lastEnergy=all.at(-1)||null,relaxation=records.find(x=>x.kind==='OUTCAR')?.relaxationConverged||null,maxForce=records.find(x=>x.kind==='OUTCAR')?.maxForce||null;
     const imageRecords=records.filter(x=>x.kind==='OUTCAR').map(x=>{const index=imageIndex(x.file,'OUTCAR');return index!==null?{index,root:imageRoot(x.file),energy:x.energies.at(-1)||null,converged:Boolean(x.relaxationConverged),out:x}:null;}).filter(Boolean).sort((a,b)=>a.root.localeCompare(b.root)||a.index-b.index);
     let pathAnalysis=null,pathAnalysisIssue=null;
-    if(imageRecords.length>=2){
+    if(imageRecords.length===2){const roots=new Set(imageRecords.map(image=>image.root));pathAnalysisIssue=roots.size!==1?'Path barrier withheld: numbered image OUTCAR files must come from one NEB directory; multiple path roots were selected.':'Path barrier withheld: include at least one intermediate image in addition to the initial and final images.';}
+    if(imageRecords.length>=3){
       const roots=new Set(imageRecords.map(image=>image.root)),indexes=imageRecords.map(x=>x.index),unique=new Set(indexes).size===indexes.length,contiguous=unique&&indexes[0]===0&&indexes.every((value,i)=>value===i);
       if(roots.size!==1)pathAnalysisIssue='Path barrier withheld: numbered image OUTCAR files must come from one NEB directory; multiple path roots were selected.';
       else if(!contiguous)pathAnalysisIssue='Path barrier withheld: image folders must be unique and contiguous from 00.';
