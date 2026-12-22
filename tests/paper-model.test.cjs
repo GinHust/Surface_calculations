@@ -84,13 +84,12 @@ test('L01 workflow validator rejects runnable claims, unsafe or duplicate jobs, 
   invalid(value=>{value.jobs[0].directory='../outside';});
 });
 
-test('generated L01 screen displays the eight dependency-gated jobs and their blockers',()=>{
+test('L01 screen defines the eight dependency-gated jobs before optional structure generation',()=>{
   const handlers={},host={innerHTML:'',addEventListener(type,fn){handlers[type]=fn;},querySelector(){return {};}};
   model.create({profile,createViewer:()=>({mount(){},loadFile(){}})}).mount(host);
-  assert.doesNotMatch(host.innerHTML,/Calculation sequence and review gates/);
-  handlers.change({stopPropagation(){},target:{hasAttribute:name=>name==='data-pm-accept',checked:true}});
-  handlers.click({stopPropagation(){},target:{closest:()=>({dataset:{pmAction:'generate'}})}});
   assert.match(host.innerHTML,/Calculation sequence and review gates/);
+  assert.match(host.innerHTML,/Generate and preview the two starting slabs/);
+  assert.match(host.innerHTML,/Show all eight steps, prerequisites and blockers/);
   for(const text of ['Relax N-free C–C slab','Relax surface C–N slab','Review C–C state 4 and 6','Review C–N state 4 and 5','Review C–N state 5 and 6','NEB · C–C 4 → 6','NEB · C–N 4 → 5','NEB · C–N 5 → 6','Reaction-state coordinates are missing'])assert(host.innerHTML.includes(text),`Missing workflow UI text: ${text}`);
   assert.equal((host.innerHTML.match(/Blocked · \d+ review items/g)||[]).length,8);
 });
