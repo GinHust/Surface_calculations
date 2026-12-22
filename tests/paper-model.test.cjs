@@ -1,5 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
+const fs=require('node:fs');
 const model=require('../src/paper-model.js');
 const handoff=require('../src/l01-model-handoff.js');
 const planner=require('../src/research-planner.js');
@@ -131,6 +132,13 @@ test('L01 handoff replaces generic form defaults with paper protocol and selecte
   const alternate=handoff.create(cc,{...pair.settings,vacuum:14,pucZ:4});
   assert.equal(alternate.vacuum,14);assert.equal(alternate.layers,8);assert.equal(alternate.nsite,'N-free');
   assert.throws(()=>handoff.create({key:'CN',text:''}),/generated L01/);
+});
+
+test('L01 NEB handoff keeps the endpoint builder expanded after shared-state renders',()=>{
+  const app=fs.readFileSync(require.resolve('../src/app.html'),'utf8');
+  assert.match(app,/state\.nebBuilderOpen=task==='neb'/);
+  assert.match(app,/if\(state\.nebBuilderOpen\)\{const details=root\.querySelector\('\.neb-path-builder details'\);if\(details\)details\.open=true;\}/);
+  assert.match(app,/root\.addEventListener\('toggle',e=>\{if\(e\.target\.matches\?\.\('\.neb-path-builder details'\)\)state\.nebBuilderOpen=e\.target\.open;\},true\)/);
 });
 
 test('planner accepts a generated study without replacing existing problems or losing coordinate files',()=>{
