@@ -118,7 +118,7 @@ test('application connects literature, planner groups and draft manifests withou
   const manifest=JSON.parse(context.testAPI.makeFiles()['run-manifest.json']);
   assert.equal(manifest.research_context.studyId,s.id);assert.equal(manifest.research_context.endpoints.length,2);assert(manifest.research_context.planningIssues.includes('structure'));assert.equal(manifest.mode,'draft-not-runnable');assert.equal(manifest.incar_profile.key,'neb');assert.match(context.testAPI.makeFiles().INCAR,/LCLIMB = \.FALSE\./);
 });
-test('English-only labels override old locale preferences while preserving authored content',()=>{
+test('English-only labels cover the calculation form and preserve authored content',()=>{
   const {s}=complete();s.question='User-authored research question';
   const raw={version:1,locale:'vi',activeId:s.id,studies:[s]};
   const h=host();const ui=planner.create({sources,parser:parse,initial:raw});ui.mount(h);
@@ -126,6 +126,7 @@ test('English-only labels override old locale preferences while preserving autho
   assert(!h.innerHTML.includes('data-rp-lang'));assert(h.innerHTML.includes('Research Planner'));
   const app=fs.readFileSync(require.resolve('../src/app.html'),'utf8');
   assert(!app.includes('class="nav" data-go="plan"'));assert(!app.includes('data-lang="ko"'));assert(!app.includes('data-lang="en"'));
+  for(const [source,english] of [['연구 질문과 구조','Research question and structure'],['계산 종류','Calculation type'],['계산 엔진','Calculation engine'],['비교할 구조','Structure to compare'],['질소 위치','Nitrogen position'],['N-free / N-containing 쌍 비교 계획','Plan paired N-free / N-containing comparisons']])assert(app.includes(`"${source}":"${english}"`),`Missing English translation: ${source}`);
   const literature=fs.readFileSync(require.resolve('../src/literature-search.html'),'utf8');assert(!literature.includes('data-lang='));
   assert(!/[가-힣]/.test(JSON.stringify(sources)));
 });
