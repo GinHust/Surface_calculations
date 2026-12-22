@@ -3982,6 +3982,27 @@ html[data-visualize-standalone]&gt;body.surface-host {padding:20px; background:#
   if(typeof module!==&#x27;undefined&#x27;&amp;&amp;module.exports)module.exports=api;else scope.SurfacePaperModel=api;
 })(globalThis);
 
+/* Transfer the L01 paper model and its construction settings into the shared input form. */
+(function(scope){
+  &#x27;use strict&#x27;;
+  function create(model,construction={}){
+    if(!model||![&#x27;CC&#x27;,&#x27;CN&#x27;].includes(model.key)||typeof model.text!==&#x27;string&#x27;||!model.text.trim())throw new Error(&#x27;A generated L01 C–C or C–N slab is required.&#x27;);
+    const number=(key,fallback)=&gt;{const value=Number(construction[key]??fallback);if(!Number.isFinite(value))throw new Error(&#x27;L01 construction settings must be finite.&#x27;);return value;};
+    const vacuum=number(&#x27;vacuum&#x27;,10),layers=2*number(&#x27;pucZ&#x27;,6);
+    return {
+      problem:&#x27;For H-terminated diamond (100), does surface-embedded nitrogen lower the activation barriers for carbon insertion into a surface dimer?&#x27;,
+      task:&#x27;relax&#x27;,engine:&#x27;VASP&#x27;,xc:&#x27;PBE&#x27;,cutoff:600,scf:&#x27;0.0001&#x27;,force:0.05,
+      k:&#x27;1 1 1&#x27;,relaxKx:1,relaxKy:1,relaxKz:1,
+      spin:&#x27;2&#x27;,charge:0,vacuum,layers,base:0,
+      nsite:model.key===&#x27;CN&#x27;?&#x27;Surface-embedded N&#x27;:&#x27;N-free&#x27;,
+      structure:model.name+&#x27; · unrelaxed geometric starting guess · review required&#x27;,
+      inputStructure:{name:model.name,text:model.text}
+    };
+  }
+  const api={create};
+  if(typeof module!==&#x27;undefined&#x27;&amp;&amp;module.exports)module.exports=api;else scope.SurfaceL01ModelHandoff=api;
+})(globalThis);
+
 /* User-controlled, H-terminated diamond (100)-(2x1) geometric starting slab. */
 (function(scope){
   &#x27;use strict&#x27;;
@@ -4610,7 +4631,7 @@ function evidence(){return &#x27;&lt;div id=&quot;sl-evidence-host&quot; data-us
 function readPaper(){return heading(&#x27;PAPER READER&#x27;,&#x27;Multi-agent Reader&#x27;,&#x27;Attach the original text, inspect cited evidence and define the research model.&#x27;)+&#x27;&lt;div class=&quot;row&quot; style=&quot;margin-bottom:16px&quot;&gt;&#x27;+go(&#x27;evidence&#x27;,&#x27;← Paper &amp; Evidence&#x27;)+&#x27;&lt;/div&gt;&lt;div id=&quot;sl-paper-reading-host&quot; data-user-content&gt;&lt;/div&gt;&#x27;;}
 function model(){return &#x27;&lt;div class=&quot;row&quot;&gt;&#x27;+go(&#x27;evidence&#x27;,&#x27;← Paper &amp; Evidence&#x27;)+&#x27;&lt;/div&gt;&lt;div id=&quot;sl-paper-model-host&quot; data-user-content&gt;&lt;/div&gt;&#x27;;}
 function readLibraryPaper(source){if(!source)return;paperReading.addPaper(source.id?.startsWith(&#x27;PAPER_&#x27;)?source:{id:source.id,libraryId:source.id,title:source.title,authors:source.authors,year:source.year,doi:source.url,url:source.open});state.page=&#x27;read&#x27;;render();save();}
-paperModel=SurfacePaperModel.create({profile:l01Profile,initial:state.paperModelSettings,onBack(){state.page=&#x27;define&#x27;;render();save();},createViewer:()=&gt;SurfaceStructureViewer.create(),onChange(settings){state.paperModelSettings=settings;save();},onSave(study){if(!researchPlanner.addStudy(study))return false;state.research=researchPlanner.snapshot();state.page=&#x27;plan&#x27;;render();save();return true;},onUseModel(model){if(!model)return;localPotcar=null;state.inputStructure={name:model.name,text:model.text};state.structure=model.name+&#x27; · unrelaxed geometric starting guess · review required&#x27;;state.generated=false;state.stage=0;state.file=&#x27;&#x27;;files={};structureConfigurationBuilder.setSource({name:model.name,text:model.text,format:&#x27;vasp&#x27;});structureViewer.loadFile(model.name,model.text);state.page=&#x27;define&#x27;;render();save();}});
+paperModel=SurfacePaperModel.create({profile:l01Profile,initial:state.paperModelSettings,onBack(){state.page=&#x27;define&#x27;;render();save();},createViewer:()=&gt;SurfaceStructureViewer.create(),onChange(settings){state.paperModelSettings=settings;save();},onSave(study){if(!researchPlanner.addStudy(study))return false;state.research=researchPlanner.snapshot();state.page=&#x27;plan&#x27;;render();save();return true;},onUseModel(model){if(!model)return;localPotcar=null;const handoff=SurfaceL01ModelHandoff.create(model,state.paperModelSettings);Object.assign(state,handoff);state.generated=false;state.stage=0;state.file=&#x27;&#x27;;files={};structureConfigurationBuilder.setSource({name:model.name,text:model.text,format:&#x27;vasp&#x27;});structureViewer.loadFile(model.name,model.text);state.page=&#x27;define&#x27;;render();save();}});
 researchPlanner=SurfaceResearchPlanner.create({
   sources,parser:SurfaceStructureViewer.prepareFile,initial:state.research,
   createViewer:()=&gt;SurfaceStructureViewer.create(),

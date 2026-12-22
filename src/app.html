@@ -41,6 +41,7 @@ __PAPER_EVIDENCE_JS__
 </script>
 <script>
 __PAPER_MODEL_JS__
+__L01_MODEL_HANDOFF_JS__
 __HYDROGENATED_SURFACE_BUILDER_JS__
 __SCIENTIFIC_PROBLEM_PARSER_JS__
 __VASP_INPUT_VALIDATOR_JS__
@@ -150,7 +151,7 @@ function evidence(){return '<div id="sl-evidence-host" data-user-content></div>'
 function readPaper(){return heading('PAPER READER','Multi-agent Reader','Attach the original text, inspect cited evidence and define the research model.')+'<div class="row" style="margin-bottom:16px">'+go('evidence','← Paper & Evidence')+'</div><div id="sl-paper-reading-host" data-user-content></div>';}
 function model(){return '<div class="row">'+go('evidence','← Paper & Evidence')+'</div><div id="sl-paper-model-host" data-user-content></div>';}
 function readLibraryPaper(source){if(!source)return;paperReading.addPaper(source.id?.startsWith('PAPER_')?source:{id:source.id,libraryId:source.id,title:source.title,authors:source.authors,year:source.year,doi:source.url,url:source.open});state.page='read';render();save();}
-paperModel=SurfacePaperModel.create({profile:l01Profile,initial:state.paperModelSettings,onBack(){state.page='define';render();save();},createViewer:()=>SurfaceStructureViewer.create(),onChange(settings){state.paperModelSettings=settings;save();},onSave(study){if(!researchPlanner.addStudy(study))return false;state.research=researchPlanner.snapshot();state.page='plan';render();save();return true;},onUseModel(model){if(!model)return;localPotcar=null;state.inputStructure={name:model.name,text:model.text};state.structure=model.name+' · unrelaxed geometric starting guess · review required';state.generated=false;state.stage=0;state.file='';files={};structureConfigurationBuilder.setSource({name:model.name,text:model.text,format:'vasp'});structureViewer.loadFile(model.name,model.text);state.page='define';render();save();}});
+paperModel=SurfacePaperModel.create({profile:l01Profile,initial:state.paperModelSettings,onBack(){state.page='define';render();save();},createViewer:()=>SurfaceStructureViewer.create(),onChange(settings){state.paperModelSettings=settings;save();},onSave(study){if(!researchPlanner.addStudy(study))return false;state.research=researchPlanner.snapshot();state.page='plan';render();save();return true;},onUseModel(model){if(!model)return;localPotcar=null;const handoff=SurfaceL01ModelHandoff.create(model,state.paperModelSettings);Object.assign(state,handoff);state.generated=false;state.stage=0;state.file='';files={};structureConfigurationBuilder.setSource({name:model.name,text:model.text,format:'vasp'});structureViewer.loadFile(model.name,model.text);state.page='define';render();save();}});
 researchPlanner=SurfaceResearchPlanner.create({
   sources,parser:SurfaceStructureViewer.prepareFile,initial:state.research,
   createViewer:()=>SurfaceStructureViewer.create(),

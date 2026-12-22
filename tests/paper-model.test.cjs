@@ -1,6 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const model=require('../src/paper-model.js');
+const handoff=require('../src/l01-model-handoff.js');
 const planner=require('../src/research-planner.js');
 const viewer=require('../src/structure-viewer.js');
 const profile=require('../data/l01-model.json');
@@ -103,6 +104,18 @@ test('selected L01 geometric slab hands off to the shared structure viewer and i
   handlers.click({stopPropagation(){},target:{closest:()=>({dataset:{pmAction:'use-model'}})}});
   assert.equal(handedOff.name,pair.models.find(value=>value.key==='CN').name);
   assert.match(handedOff.text,/C N H\n239 1 39/);
+});
+
+test('L01 handoff replaces generic form defaults with paper protocol and selected slab settings',()=>{
+  const pair=model.generatePair(),cn=pair.models.find(value=>value.key==='CN'),cc=pair.models.find(value=>value.key==='CC');
+  const transferred=handoff.create(cn,pair.settings);
+  assert.equal(transferred.task,'relax');assert.equal(transferred.engine,'VASP');assert.equal(transferred.xc,'PBE');
+  assert.equal(transferred.cutoff,600);assert.equal(transferred.k,'1 1 1');assert.deepEqual([transferred.relaxKx,transferred.relaxKy,transferred.relaxKz],[1,1,1]);
+  assert.equal(transferred.scf,'0.0001');assert.equal(transferred.force,.05);assert.equal(transferred.vacuum,10);assert.equal(transferred.layers,12);
+  assert.equal(transferred.nsite,'Surface-embedded N');assert.equal(transferred.inputStructure.name,cn.name);assert.equal(transferred.inputStructure.text,cn.text);
+  const alternate=handoff.create(cc,{...pair.settings,vacuum:14,pucZ:4});
+  assert.equal(alternate.vacuum,14);assert.equal(alternate.layers,8);assert.equal(alternate.nsite,'N-free');
+  assert.throws(()=>handoff.create({key:'CN',text:''}),/generated L01/);
 });
 
 test('planner accepts a generated study without replacing existing problems or losing coordinate files',()=>{
