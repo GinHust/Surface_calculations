@@ -27,9 +27,10 @@
       jobs.push(job('c1','relax','Relax the clean surface model.',[],['Reviewed surface POSCAR','Surface termination and fixed-layer definition'],['CONTCAR','OSZICAR','OUTCAR']));
       jobs.push(job('c2','relax','Relax the isolated adsorbate in a suitable gas-phase cell.',[],['Molecular POSCAR','Spin and charge review'],['CONTCAR','OSZICAR','OUTCAR']));
       jobs.push(job('c3','relax','Relax the adsorbed surface model.',[],['Reviewed adsorbed POSCAR','Adsorption site and orientation review'],['CONTCAR','OSZICAR','OUTCAR']));
-      jobs.push(job('c4','scf','Compute a consistent static energy for the relaxed clean surface.',['c1'],['c1/CONTCAR','Consistent static protocol'],['OUTCAR']));
-      jobs.push(job('c5','scf','Compute a consistent static energy for the relaxed adsorbed system.',['c3'],['c3/CONTCAR','Consistent static protocol'],['OUTCAR']));
-      jobs.push(job('c6','analysis','Evaluate adsorption energy using the explicitly matched references.',['c2','c4','c5'],['E(surface + adsorbate)','E(surface)','E(adsorbate)','Same energy convention'],['E_ads and provenance record']));
+      jobs.push(job('c4','scf','Compute a consistent static energy for the relaxed clean surface.',['c1'],['c1/CONTCAR','Shared static XC, cutoff, spin and convergence protocol'],['E_surface from OUTCAR']));
+      jobs.push(job('c5','scf','Compute a consistent static energy for the relaxed isolated adsorbate.',['c2'],['c2/CONTCAR','Gas-phase cell and Γ-point review','Shared static XC, cutoff, spin and convergence protocol'],['E_adsorbate from OUTCAR']));
+      jobs.push(job('c6','scf','Compute a consistent static energy for the relaxed adsorbed system.',['c3'],['c3/CONTCAR','Shared static XC, cutoff, spin and convergence protocol'],['E_surface+adsorbate from OUTCAR']));
+      jobs.push(job('c7','analysis','Evaluate adsorption energy using the three matched static references.',['c4','c5','c6'],['E_surface+adsorbate','E_surface','E_adsorbate','Balanced composition and same energy convention'],['E_ads and provenance record']));
     }else if(type==='hydrogen-abstraction'||type==='reaction-path'||type==='surface-migration'){
       const r=reaction||'Explicit atom-balanced reaction and endpoint structures are missing.';
       jobs.push(job('c1','structure','Define and review the initial state.',[],['Initial-state composition','Initial-state POSCAR or deterministic construction specification'],['Reviewed initial-state structure']));

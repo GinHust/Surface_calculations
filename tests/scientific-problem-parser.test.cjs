@@ -43,7 +43,8 @@ test('reviewed parser handoff selects only the minimum compatible input task and
   assert(handoff.blockers.includes('The selected input task is only the first compatible solver step; the full research workflow remains blocked.'));
   assert(handoff.blockers.includes('coordinates'));
   const relax=parser.inputHandoff(parser.parse('Calculate adsorption energy of CH3 on diamond (100).'));
-  assert.equal(relax.task,'relax');assert.equal(relax.workflow.jobs.length,6);assert.equal(relax.observables[0].id,'adsorption-energy');assert.equal(relax.engine,'VASP');assert.equal(relax.structureReady,false);
+ assert.equal(relax.task,'relax');assert.equal(relax.workflow.jobs.length,7);assert.equal(relax.observables[0].id,'adsorption-energy');assert.equal(relax.engine,'VASP');assert.equal(relax.structureReady,false);
+ const staticJobs=relax.workflow.jobs.filter(x=>x.task==='scf');assert.deepEqual(staticJobs.map(x=>x.dependsOn),[['c1'],['c2'],['c3']]);assert(staticJobs.every(x=>x.requiredInputs.some(v=>v.includes('Shared static XC, cutoff, spin'))));assert.deepEqual(relax.workflow.jobs.at(-1).dependsOn,['c4','c5','c6']);assert(relax.workflow.jobs.at(-1).requiredInputs.includes('Balanced composition and same energy convention'));
 });
 
 test('review UI exports structured drafts and gates application on a review check',()=>{
