@@ -84,6 +84,17 @@ test('L01 workflow validator rejects runnable claims, unsafe or duplicate jobs, 
   invalid(value=>{value.jobs[0].directory='../outside';});
 });
 
+test('generated L01 screen displays the eight dependency-gated jobs and their blockers',()=>{
+  const handlers={},host={innerHTML:'',addEventListener(type,fn){handlers[type]=fn;},querySelector(){return {};}};
+  model.create({profile,createViewer:()=>({mount(){},loadFile(){}})}).mount(host);
+  assert.doesNotMatch(host.innerHTML,/Calculation sequence and review gates/);
+  handlers.change({stopPropagation(){},target:{hasAttribute:name=>name==='data-pm-accept',checked:true}});
+  handlers.click({stopPropagation(){},target:{closest:()=>({dataset:{pmAction:'generate'}})}});
+  assert.match(host.innerHTML,/Calculation sequence and review gates/);
+  for(const text of ['Relax N-free C–C slab','Relax surface C–N slab','Review C–C state 4 and 6','Review C–N state 4 and 5','Review C–N state 5 and 6','NEB · C–C 4 → 6','NEB · C–N 4 → 5','NEB · C–N 5 → 6','Reaction-state coordinates are missing'])assert(host.innerHTML.includes(text),`Missing workflow UI text: ${text}`);
+  assert.equal((host.innerHTML.match(/Blocked · \d+ review items/g)||[]).length,8);
+});
+
 test('planner accepts a generated study without replacing existing problems or losing coordinate files',()=>{
   const ui=planner.create({sources,parser:viewer.prepareFile});const original=ui.snapshot();const study=model.buildStudy(model.generatePair(),profile);
   assert.equal(ui.addStudy(study),true);const result=ui.snapshot();assert.equal(result.studies.length,2);assert.equal(result.studies[0].id,original.studies[0].id);assert.equal(result.activeId,study.id);assert.equal(result.studies[1].configurations.filter(c=>c.attachment).length,2);
