@@ -33,7 +33,8 @@ test('adsorption role folders are directly accepted by the output importer using
  const outcar=`ENCUT = 500.0000 eV\nPREC = Accurate\nGGA = PE\nISPIN = 2\nISMEAR = 0\nSIGMA = 0.05\nEDIFF = 1E-6\nTITEL = PAW_PBE C 08Apr2002\nTITEL = PAW_PBE H 15Jun2001\n`;
  const files=['clean','combined','adsorbate'].flatMap(role=>[
   {name:`CH3-adsorption-question/adsorption/${role}/POSCAR`,text:drafts[role==='clean'?'clean':role==='combined'?'combined':'adsorbate']},
-  {name:`CH3-adsorption-question/adsorption/${role}/OUTCAR`,text:`${outcar}free energy TOTEN = ${energies[role]} eV\naborting loop because EDIFF is reached\n`}
+  {name:`CH3-adsorption-question/adsorption/${role}/OUTCAR`,text:`${outcar}free energy TOTEN = ${energies[role]} eV\naborting loop because EDIFF is reached\n`},
+  {name:`CH3-adsorption-question/adsorption/${role}/KPOINTS`,text:role==='adsorbate'?drafts.inputs.kGas:drafts.inputs.kSlab}
  ]);
  const extracted=resultParser.parse(files);assert.equal(extracted.adsorptionAnalysis.value_eV,-.5);assert.equal(extracted.adsorptionAnalysisIssue,null);assert.equal(extracted.adsorptionAnalysis.references.combined.file,'CH3-adsorption-question/adsorption/combined/OUTCAR');assert.equal(extracted.calculationHasRun,false);
 });
